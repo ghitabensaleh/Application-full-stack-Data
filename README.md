@@ -1,24 +1,47 @@
-# Projet démo — TP séance 1
+# GearShare API
 
-Ce dossier est le point de départ du [TP de la séance 1](../README.md). Il contient une API
-FastAPI exécutable, avec une seule route `GET /health`, ainsi que les dossiers qui accueilleront
-les routes et schémas du TP.
+API de **GearShare**, une plateforme de prêt de matériel entre étudiants, réalisée dans le cadre
+du cours *Fullstack data application* (ESIEE, 2026).
 
-Vous allez y construire une API en mémoire pour la ressource `items`, puis faire produire et
-reviewer la ressource `reservations` par GitHub Copilot. Ce n'est ni le projet GearShare complet,
-ni son architecture finale : PostgreSQL, les couches applicatives, l'authentification et le
-frontend seront introduits dans les séances suivantes.
+À ce stade (TP1), l'API gère deux ressources stockées **en mémoire** (les données sont perdues
+au redémarrage) : le matériel (`items`) et les réservations (`reservations`).
 
 ## Démarrer
 
-Depuis ce dossier :
+Prérequis : Docker Desktop lancé.
 
 ```bash
 docker compose up --build
 ```
 
-L'API répond sur [http://localhost:8000/health](http://localhost:8000/health) et sa documentation
-interactive est disponible sur [http://localhost:8000/docs](http://localhost:8000/docs).
+- API : <http://localhost:8000> (`GET /health` renvoie `{"status": "ok"}`)
+- Documentation interactive : <http://localhost:8000/docs>
 
-Le montage de volume et `--reload` sont réservés au développement : le code est rechargé à chaque
-sauvegarde sans reconstruction de l'image.
+En développement, le dossier `app/` est monté dans le conteneur et uvicorn tourne avec
+`--reload` : chaque sauvegarde est prise en compte sans reconstruire l'image.
+
+## Routes
+
+| Méthode | Route | Succès | Erreurs |
+|---|---|---|---|
+| `GET` | `/items` (`skip`, `limit`, `q`, `disponible`) | 200 | 422 |
+| `POST` | `/items` | 201 | 422 |
+| `GET` | `/items/{item_id}` | 200 | 404, 422 |
+| `PUT` | `/items/{item_id}` | 200 | 404, 422 |
+| `PATCH` | `/items/{item_id}` | 200 | 404, 422 |
+| `DELETE` | `/items/{item_id}` | 204 | 404, 422 |
+| `POST` | `/reservations` | 201 | 422 (dont `date_fin <= date_debut`) |
+| `GET` | `/reservations` (`item_id`, `limit`) | 200 | 422 |
+| `GET` | `/reservations/{reservation_id}` | 200 | 404, 422 |
+| `POST` | `/reservations/{reservation_id}/annuler` | 200 | 404, 409 (déjà annulée), 422 |
+
+## Organisation
+
+```text
+app/
+├── main.py               # application et inclusion des routers
+├── routers/              # items.py, reservations.py
+└── schemas/              # contrats Pydantic (entrées validées, sorties filtrées)
+SPEC-reservations.md      # spécification donnée à l'agent pour générer reservations
+REVIEW.md                 # review du code généré et corrections apportées
+```
