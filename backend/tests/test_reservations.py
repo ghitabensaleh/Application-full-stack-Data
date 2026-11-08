@@ -172,3 +172,39 @@ def test_annulation_reussit_meme_si_la_notification_echoue(
 
     assert response.status_code == 200
     assert response.json()["statut"] == "annulee"
+
+
+# --- Annulation par PATCH (contrat utilisé par le frontend, séance 4) ------------------------
+
+
+def test_patch_statut_annulee_annule_la_reservation(
+    client: TestClient, reservation_active: dict[str, Any]
+) -> None:
+    response = client.patch(
+        f"/reservations/{reservation_active['id']}", json={"statut": "annulee"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["statut"] == "annulee"
+
+
+def test_patch_sur_reservation_deja_annulee_renvoie_409(
+    client: TestClient, reservation_active: dict[str, Any]
+) -> None:
+    url = f"/reservations/{reservation_active['id']}"
+    client.patch(url, json={"statut": "annulee"})
+
+    assert client.patch(url, json={"statut": "annulee"}).status_code == 409
+
+
+def test_patch_sur_reservation_absente_renvoie_404(client: TestClient) -> None:
+    assert client.patch("/reservations/999", json={"statut": "annulee"}).status_code == 404
+
+
+@pytest.mark.parametrize("payload", [{"statut": "active"}, {"statut": "terminee"}, {}])
+def test_patch_avec_un_autre_statut_renvoie_422(
+    client: TestClient, reservation_active: dict[str, Any], payload: dict[str, Any]
+) -> None:
+    response = client.patch(f"/reservations/{reservation_active['id']}", json=payload)
+
+    assert response.status_code == 422
