@@ -54,4 +54,5 @@ tests/                    # suite pytest (TestClient, fixtures dans conftest.py)
 SPEC-reservations.md      # spécification donnée à l'agent pour générer reservations
 REVIEW.md                 # review du code généré et corrections apportées
 TESTS.md                  # stratégie de test, couverture, tests de mutation
+tp-db/                    # TP3 : PostgreSQL seul (schéma, requêtes, index), voir tp-db/README.md
 ```
