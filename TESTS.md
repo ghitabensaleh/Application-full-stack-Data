@@ -5,8 +5,8 @@
 Dans le conteneur (rien à installer en local) :
 
 ```bash
-docker compose run --rm api pytest
-docker compose run --rm api pytest --cov=app --cov-report=term-missing
+docker compose run --rm backend pytest
+docker compose run --rm backend pytest --cov=app --cov-report=term-missing
 ```
 
 ## Organisation
@@ -60,7 +60,7 @@ app/schemas/reservation.py       19      0   100%
 TOTAL                           138      0   100%
 ```
 
-64 tests. 100 % ne prouve pas que les tests vérifient quelque chose, seulement que chaque ligne
+64 tests au TP2 (70 depuis le TP4.1, avec la route `PATCH`). 100 % ne prouve pas que les tests vérifient quelque chose, seulement que chaque ligne
 est exécutée : d'où les tests de mutation ci-dessous.
 
 ## Tests de mutation (code cassé volontairement)
