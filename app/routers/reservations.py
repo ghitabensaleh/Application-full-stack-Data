@@ -4,6 +4,11 @@ from app.schemas.reservation import ReservationCreate, ReservationRead
 
 router = APIRouter(prefix="/reservations", tags=["reservations"])
 
+# Codes d'erreur de la spec, déclarés pour qu'ils apparaissent dans /docs (sinon seuls 200 et
+# 422 y figurent).
+RESPONSE_404 = {404: {"description": "Réservation introuvable"}}
+RESPONSE_409 = {409: {"description": "Réservation déjà annulée"}}
+
 # Stockage propre à cette ressource : on ne touche pas au FAKE_DB de items.
 FAKE_DB: dict[int, dict] = {}
 _next_id = 1
@@ -38,12 +43,16 @@ def list_reservations(
     return reservations[:limit]
 
 
-@router.get("/{reservation_id}", response_model=ReservationRead)
+@router.get("/{reservation_id}", response_model=ReservationRead, responses=RESPONSE_404)
 def get_reservation(reservation_id: int = Path(ge=1)):
     return _get_or_404(reservation_id)
 
 
-@router.post("/{reservation_id}/annuler", response_model=ReservationRead)
+@router.post(
+    "/{reservation_id}/annuler",
+    response_model=ReservationRead,
+    responses={**RESPONSE_404, **RESPONSE_409},
+)
 def cancel_reservation(reservation_id: int = Path(ge=1)):
     reservation = _get_or_404(reservation_id)
     if reservation["statut"] == "annulee":
