@@ -9,8 +9,6 @@ class ItemCreate(BaseModel):
     # extra="forbid" : un champ inconnu (ex. "couleur") renvoie un 422 au lieu d'être ignoré.
     model_config = ConfigDict(extra="forbid")
 
-    # TODO séance 5 : le propriétaire sera l'utilisateur connecté, pas un champ du corps.
-    owner_id: int = Field(ge=1)
     titre: str = Field(min_length=3, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
     # max_digits/decimal_places : les bornes de la colonne NUMERIC(8, 2).

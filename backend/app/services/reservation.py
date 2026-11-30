@@ -2,11 +2,10 @@ import logging
 from collections.abc import Callable
 from datetime import date
 
-from app.core.exceptions import ConflitMetier, RessourceIntrouvable
+from app.core.exceptions import AccesRefuse, ConflitMetier, RessourceIntrouvable
 from app.models.reservation import Reservation
 from app.repositories.item import ItemRepository
 from app.repositories.reservation import ReservationRepository
-from app.repositories.user import UserRepository
 
 logger = logging.getLogger(__name__)
 
@@ -25,13 +24,11 @@ class ReservationService:
         self,
         reservations: ReservationRepository,
         items: ItemRepository,
-        users: UserRepository,
         *,
         notifier: Callable[..., None] = envoyer_notification_annulation,
     ) -> None:
         self.reservations = reservations
         self.items = items
-        self.users = users
         # Notification injectée : les tests la remplacent par un Mock sans monkeypatch.
         self.notifier = notifier
 
@@ -45,11 +42,10 @@ class ReservationService:
         return self.reservations.lister(item_id=item_id, skip=skip, limit=limit)
 
     def creer(self, *, item_id: int, borrower_id: int, debut: date, fin: date) -> Reservation:
+        """borrower_id est l'utilisateur connecté : il vient du jeton, jamais du corps."""
         item = self.items.get(item_id)
         if item is None:
             raise RessourceIntrouvable(f"Item {item_id} introuvable")
-        if self.users.get(borrower_id) is None:
-            raise RessourceIntrouvable(f"Utilisateur {borrower_id} introuvable")
         if not item.disponible:
             raise ConflitMetier("Ce matériel n'est pas disponible")
         if self.reservations.find_chevauchements(item_id, debut, fin):
@@ -64,8 +60,11 @@ class ReservationService:
             )
         )
 
-    def annuler(self, reservation_id: int) -> Reservation:
+    def annuler(self, reservation_id: int, *, current_user_id: int) -> Reservation:
         reservation = self.get(reservation_id)
+        # L'emprunteur peut annuler sa réservation, le propriétaire de l'item aussi.
+        if current_user_id not in (reservation.borrower_id, reservation.item.owner_id):
+            raise AccesRefuse("Vous n'êtes ni l'emprunteur ni le propriétaire du matériel")
         if reservation.statut != "active":
             libelle = LIBELLES_STATUT[reservation.statut]
             raise ConflitMetier(f"Réservation {reservation_id} déjà {libelle} : impossible de l'annuler")

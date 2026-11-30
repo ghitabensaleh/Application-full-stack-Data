@@ -8,8 +8,6 @@ class ReservationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     item_id: int = Field(ge=1)
-    # TODO séance 5 : l'emprunteur sera l'utilisateur connecté, pas un champ du corps.
-    borrower_id: int = Field(ge=1)
     date_debut: date
     date_fin: date
 

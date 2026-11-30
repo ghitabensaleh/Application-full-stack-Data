@@ -1,12 +1,13 @@
 from fastapi import APIRouter, Path, Query, Response
 
-from app.api.deps import ItemServiceDep
+from app.api.deps import CurrentUser, ItemServiceDep
 from app.models.item import Item
 from app.schemas.item import ItemCreate, ItemRead, ItemReplace, ItemUpdate
 
 router = APIRouter(prefix="/items", tags=["items"])
 
 
+# Lecture publique.
 # Avec prefix="/items", la route de liste a pour chemin "" (et non "/items").
 @router.get("", response_model=list[ItemRead])
 def list_items(
@@ -19,9 +20,10 @@ def list_items(
     return service.lister(skip=skip, limit=limit, q=q, disponible=disponible)
 
 
+# Authentifié : le propriétaire vient du jeton, jamais du corps.
 @router.post("", response_model=ItemRead, status_code=201)
-def create_item(payload: ItemCreate, service: ItemServiceDep) -> Item:
-    return service.creer(payload.model_dump())
+def create_item(payload: ItemCreate, current_user: CurrentUser, service: ItemServiceDep) -> Item:
+    return service.creer(payload.model_dump(), owner_id=current_user.id)
 
 
 @router.get("/{item_id}", response_model=ItemRead)
@@ -29,19 +31,32 @@ def get_item(service: ItemServiceDep, item_id: int = Path(ge=1)) -> Item:
     return service.get(item_id)
 
 
+# Écritures réservées au propriétaire : vérifié dans le service (403 sinon).
 @router.put("/{item_id}", response_model=ItemRead)
 def replace_item(
-    payload: ItemReplace, service: ItemServiceDep, item_id: int = Path(ge=1)
+    payload: ItemReplace,
+    current_user: CurrentUser,
+    service: ItemServiceDep,
+    item_id: int = Path(ge=1),
 ) -> Item:
-    return service.remplacer(item_id, payload.model_dump())
+    return service.remplacer(item_id, payload.model_dump(), current_user_id=current_user.id)
 
 
 @router.patch("/{item_id}", response_model=ItemRead)
-def update_item(payload: ItemUpdate, service: ItemServiceDep, item_id: int = Path(ge=1)) -> Item:
+def update_item(
+    payload: ItemUpdate,
+    current_user: CurrentUser,
+    service: ItemServiceDep,
+    item_id: int = Path(ge=1),
+) -> Item:
     # exclude_unset : seuls les champs réellement envoyés par le client sont appliqués.
-    return service.modifier(item_id, payload.model_dump(exclude_unset=True))
+    return service.modifier(
+        item_id, payload.model_dump(exclude_unset=True), current_user_id=current_user.id
+    )
 
 
 @router.delete("/{item_id}", status_code=204, response_class=Response)
-def delete_item(service: ItemServiceDep, item_id: int = Path(ge=1)) -> None:
-    service.supprimer(item_id)
+def delete_item(
+    current_user: CurrentUser, service: ItemServiceDep, item_id: int = Path(ge=1)
+) -> None:
+    service.supprimer(item_id, current_user_id=current_user.id)
