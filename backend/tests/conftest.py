@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, get_reservation_service
 from app.core.config import settings
+from app.core.security import create_access_token
 from app.main import app
 from app.models import User
 from app.repositories.item import ItemRepository
 from app.repositories.reservation import ReservationRepository
-from app.repositories.user import UserRepository
 from app.services.reservation import ReservationService
 
 @pytest.fixture(scope="session")
@@ -47,9 +47,7 @@ def db(engine: Engine) -> Iterator[Session]:
 
 
 def reservation_service(db: Session, **options: Any) -> ReservationService:
-    return ReservationService(
-        ReservationRepository(db), ItemRepository(db), UserRepository(db), **options
-    )
+    return ReservationService(ReservationRepository(db), ItemRepository(db), **options)
 
 
 @pytest.fixture
@@ -74,6 +72,7 @@ def client(db: Session, override_reservation_service: Callable[..., None]) -> It
 
 
 def _user(db: Session, nom: str) -> User:
+    # Pas besoin d'un vrai condensat : les clients de test portent un jeton fabriqué directement.
     user = User(email=f"{nom.lower()}@esiee.fr", display_name=nom, password_hash="x")
     db.add(user)
     db.flush()
@@ -95,25 +94,46 @@ def chloe(db: Session) -> User:
     return _user(db, "Chloe")
 
 
+def _client_de(user: User) -> TestClient:
+    # Jeton fabriqué directement : le login a ses propres tests, les autres n'ont pas à le rejouer.
+    return TestClient(app, headers={"Authorization": f"Bearer {create_access_token(user.id)}"})
+
+
+# Chaque identité a SA PROPRE instance de TestClient. Si client_alice ajoutait un en-tête à
+# `client`, un test demandant `client` et `client_alice` n'aurait plus de client anonyme.
+# Elles dépendent de `client` sans s'en servir : c'est lui qui installe les overrides de get_db.
 @pytest.fixture
-def item_velo(client: TestClient, alice: User) -> dict[str, Any]:
-    """Un item d'Alice, créé par l'API et renvoyé tel qu'elle l'expose."""
-    response = client.post(
+def client_alice(client: TestClient, alice: User) -> TestClient:
+    return _client_de(alice)
+
+
+@pytest.fixture
+def client_bob(client: TestClient, bob: User) -> TestClient:
+    return _client_de(bob)
+
+
+@pytest.fixture
+def client_chloe(client: TestClient, chloe: User) -> TestClient:
+    return _client_de(chloe)
+
+
+@pytest.fixture
+def item_velo(client_alice: TestClient) -> dict[str, Any]:
+    """Un item d'Alice, publié par l'API et renvoyé tel qu'elle l'expose."""
+    response = client_alice.post(
         "/items",
-        json={"owner_id": alice.id, "titre": "Vélo de ville", "description": "Trois vitesses",
-              "tarif_jour": 8.5},
+        json={"titre": "Vélo de ville", "description": "Trois vitesses", "tarif_jour": 8.5},
     )
     assert response.status_code == 201
     return response.json()
 
 
 @pytest.fixture
-def reservation_active(client: TestClient, item_velo: dict[str, Any], bob: User) -> dict[str, Any]:
+def reservation_active(client_bob: TestClient, item_velo: dict[str, Any]) -> dict[str, Any]:
     """Bob réserve le vélo d'Alice du 1er au 5 septembre 2030."""
-    response = client.post(
+    response = client_bob.post(
         "/reservations",
-        json={"item_id": item_velo["id"], "borrower_id": bob.id,
-              "date_debut": "2030-09-01", "date_fin": "2030-09-05"},
+        json={"item_id": item_velo["id"], "date_debut": "2030-09-01", "date_fin": "2030-09-05"},
     )
     assert response.status_code == 201
     return response.json()

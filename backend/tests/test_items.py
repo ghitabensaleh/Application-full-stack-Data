@@ -20,10 +20,8 @@ def _items(db: Session, owner: User, n: int, **champs: Any) -> list[Item]:
 # --- Création -------------------------------------------------------------------------------
 
 
-def test_creer_item_valide_renvoie_201_et_l_item(client: TestClient, alice: User) -> None:
-    response = client.post(
-        "/items", json={"owner_id": alice.id, "titre": "Perceuse", "tarif_jour": 12.5}
-    )
+def test_creer_item_valide_renvoie_201_et_l_item(client_alice: TestClient, alice: User) -> None:
+    response = client_alice.post("/items", json={"titre": "Perceuse", "tarif_jour": 12.5})
 
     assert response.status_code == 201
     corps = response.json()
@@ -48,11 +46,25 @@ def test_le_proprietaire_n_expose_ni_email_ni_hash(
     assert set(owner) == {"id", "display_name"}
 
 
-def test_creer_item_avec_proprietaire_inexistant_renvoie_404(client: TestClient) -> None:
-    response = client.post("/items", json={"owner_id": 999, "titre": "Fantôme", "tarif_jour": 5})
+def test_owner_id_dans_le_corps_est_refuse(
+    client_alice: TestClient, alice: User, bob: User
+) -> None:
+    # Alice tente de publier au nom de Bob. ItemCreate a extra="forbid" : le champ est refusé
+    # (422) plutôt qu'ignoré, et rien n'est créé. L'identité vient du jeton, jamais du corps.
+    response = client_alice.post(
+        "/items", json={"owner_id": bob.id, "titre": "Usurpation", "tarif_jour": 5}
+    )
 
-    assert response.status_code == 404
-    assert "999" in response.json()["detail"]
+    assert response.status_code == 422
+    assert client_alice.get("/items", params={"q": "Usurpation"}).json() == []
+
+
+def test_l_item_publie_appartient_a_l_utilisateur_du_jeton(
+    client_alice: TestClient, alice: User
+) -> None:
+    response = client_alice.post("/items", json={"titre": "Perceuse", "tarif_jour": 5})
+
+    assert response.json()["owner"]["id"] == alice.id
 
 
 @pytest.mark.parametrize(
@@ -70,19 +82,15 @@ def test_creer_item_avec_proprietaire_inexistant_renvoie_404(client: TestClient)
     ],
 )
 def test_creation_item_invalide_renvoie_422(
-    client: TestClient, alice: User, payload: dict[str, Any], champ_en_erreur: str
+    client_alice: TestClient, payload: dict[str, Any], champ_en_erreur: str
 ) -> None:
-    response = client.post("/items", json={"owner_id": alice.id, **payload})
+    response = client_alice.post("/items", json=payload)
 
     assert response.status_code == 422
     champs = [erreur["loc"][-1] for erreur in response.json()["detail"]]
     assert champ_en_erreur in champs
 
 
-def test_creer_item_sans_proprietaire_renvoie_422(client: TestClient) -> None:
-    response = client.post("/items", json={"titre": "Perceuse", "tarif_jour": 5})
-
-    assert response.status_code == 422
 
 
 # --- Lecture et liste -----------------------------------------------------------------------
@@ -157,8 +165,8 @@ def test_filtre_disponible(client: TestClient, db: Session, alice: User) -> None
 # --- Remplacement (PUT) ---------------------------------------------------------------------
 
 
-def test_put_remplace_tous_les_champs(client: TestClient, item_velo: dict[str, Any]) -> None:
-    response = client.put(
+def test_put_remplace_tous_les_champs(client_alice: TestClient, item_velo: dict[str, Any]) -> None:
+    response = client_alice.put(
         f"/items/{item_velo['id']}", json={"titre": "Vélo pliant", "tarif_jour": 6}
     )
 
@@ -170,14 +178,14 @@ def test_put_remplace_tous_les_champs(client: TestClient, item_velo: dict[str, A
     assert corps["owner"] == item_velo["owner"]  # le propriétaire ne change pas
 
 
-def test_put_item_absent_renvoie_404(client: TestClient) -> None:
-    response = client.put("/items/999", json={"titre": "Vélo pliant", "tarif_jour": 6})
+def test_put_item_absent_renvoie_404(client_alice: TestClient) -> None:
+    response = client_alice.put("/items/999", json={"titre": "Vélo pliant", "tarif_jour": 6})
 
     assert response.status_code == 404
 
 
-def test_put_incomplet_renvoie_422(client: TestClient, item_velo: dict[str, Any]) -> None:
-    response = client.put(f"/items/{item_velo['id']}", json={"titre": "Vélo pliant"})
+def test_put_incomplet_renvoie_422(client_alice: TestClient, item_velo: dict[str, Any]) -> None:
+    response = client_alice.put(f"/items/{item_velo['id']}", json={"titre": "Vélo pliant"})
 
     assert response.status_code == 422
 
@@ -186,66 +194,66 @@ def test_put_incomplet_renvoie_422(client: TestClient, item_velo: dict[str, Any]
 
 
 def test_patch_un_seul_champ_laisse_les_autres_inchanges(
-    client: TestClient, item_velo: dict[str, Any]
+    client_alice: TestClient, item_velo: dict[str, Any]
 ) -> None:
-    response = client.patch(f"/items/{item_velo['id']}", json={"titre": "Vélo pliant"})
+    response = client_alice.patch(f"/items/{item_velo['id']}", json={"titre": "Vélo pliant"})
 
     assert response.status_code == 200
     assert response.json() == {**item_velo, "titre": "Vélo pliant"}
 
 
-def test_patch_est_persiste(client: TestClient, item_velo: dict[str, Any]) -> None:
-    client.patch(f"/items/{item_velo['id']}", json={"tarif_jour": 3})
+def test_patch_est_persiste(client_alice: TestClient, item_velo: dict[str, Any]) -> None:
+    client_alice.patch(f"/items/{item_velo['id']}", json={"tarif_jour": 3})
 
-    assert client.get(f"/items/{item_velo['id']}").json()["tarif_jour"] == "3.00"
+    assert client_alice.get(f"/items/{item_velo['id']}").json()["tarif_jour"] == "3.00"
 
 
 @pytest.mark.parametrize("champ", ["titre", "tarif_jour", "disponible"])
 def test_patch_null_sur_champ_obligatoire_renvoie_422(
-    client: TestClient, item_velo: dict[str, Any], champ: str
+    client_alice: TestClient, item_velo: dict[str, Any], champ: str
 ) -> None:
-    response = client.patch(f"/items/{item_velo['id']}", json={champ: None})
+    response = client_alice.patch(f"/items/{item_velo['id']}", json={champ: None})
 
     assert response.status_code == 422
 
 
 def test_patch_description_null_efface_la_description(
-    client: TestClient, item_velo: dict[str, Any]
+    client_alice: TestClient, item_velo: dict[str, Any]
 ) -> None:
-    response = client.patch(f"/items/{item_velo['id']}", json={"description": None})
+    response = client_alice.patch(f"/items/{item_velo['id']}", json={"description": None})
 
     assert response.status_code == 200
     assert response.json()["description"] is None
 
 
-def test_patch_item_absent_renvoie_404(client: TestClient) -> None:
-    assert client.patch("/items/999", json={"titre": "Vélo pliant"}).status_code == 404
+def test_patch_item_absent_renvoie_404(client_alice: TestClient) -> None:
+    assert client_alice.patch("/items/999", json={"titre": "Vélo pliant"}).status_code == 404
 
 
 # --- Suppression ----------------------------------------------------------------------------
 
 
-def test_delete_renvoie_204_sans_corps(client: TestClient, item_velo: dict[str, Any]) -> None:
-    response = client.delete(f"/items/{item_velo['id']}")
+def test_delete_renvoie_204_sans_corps(client_alice: TestClient, item_velo: dict[str, Any]) -> None:
+    response = client_alice.delete(f"/items/{item_velo['id']}")
 
     assert response.status_code == 204
     assert response.content == b""
 
 
-def test_item_supprime_n_est_plus_lisible(client: TestClient, item_velo: dict[str, Any]) -> None:
-    client.delete(f"/items/{item_velo['id']}")
+def test_item_supprime_n_est_plus_lisible(client_alice: TestClient, item_velo: dict[str, Any]) -> None:
+    client_alice.delete(f"/items/{item_velo['id']}")
 
-    assert client.get(f"/items/{item_velo['id']}").status_code == 404
+    assert client_alice.get(f"/items/{item_velo['id']}").status_code == 404
 
 
 def test_supprimer_un_item_supprime_ses_reservations(
-    client: TestClient, reservation_active: dict[str, Any]
+    client_alice: TestClient, reservation_active: dict[str, Any]
 ) -> None:
     # ON DELETE CASCADE de reservations.item_id (décision du schéma, séance 3).
-    client.delete(f"/items/{reservation_active['item_id']}")
+    client_alice.delete(f"/items/{reservation_active['item_id']}")
 
-    assert client.get(f"/reservations/{reservation_active['id']}").status_code == 404
+    assert client_alice.get(f"/reservations/{reservation_active['id']}").status_code == 404
 
 
-def test_delete_item_absent_renvoie_404(client: TestClient) -> None:
-    assert client.delete("/items/999").status_code == 404
+def test_delete_item_absent_renvoie_404(client_alice: TestClient) -> None:
+    assert client_alice.delete("/items/999").status_code == 404

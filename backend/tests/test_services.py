@@ -11,8 +11,14 @@ from unittest.mock import Mock
 import pytest
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ConflitMetier, RessourceIntrouvable
+from app.core.exceptions import (
+    AccesRefuse,
+    ConflitMetier,
+    RessourceIntrouvable,
+)
 from app.models import Item, Reservation, User
+from app.repositories.item import ItemRepository
+from app.services.item import ItemService
 from app.services.reservation import ReservationService
 from tests.conftest import reservation_service
 
@@ -73,9 +79,9 @@ def test_detection_chevauchement(
 
 
 def test_une_reservation_annulee_ne_bloque_pas_le_creneau(
-    service: ReservationService, reservation_du_1_au_5: Reservation, chloe: User
+    service: ReservationService, reservation_du_1_au_5: Reservation, bob: User, chloe: User
 ) -> None:
-    service.annuler(reservation_du_1_au_5.id)
+    service.annuler(reservation_du_1_au_5.id, current_user_id=bob.id)
 
     reservation = service.creer(item_id=reservation_du_1_au_5.item_id, borrower_id=chloe.id,
                                 debut=date(2030, 9, 2), fin=date(2030, 9, 4))
@@ -86,13 +92,6 @@ def test_une_reservation_annulee_ne_bloque_pas_le_creneau(
 def test_reserver_un_item_inexistant_leve_introuvable(service: ReservationService, bob: User) -> None:
     with pytest.raises(RessourceIntrouvable, match="Item 999"):
         service.creer(item_id=999, borrower_id=bob.id, debut=date(2030, 9, 1), fin=date(2030, 9, 2))
-
-
-def test_reserver_pour_un_emprunteur_inexistant_leve_introuvable(
-    service: ReservationService, velo: Item
-) -> None:
-    with pytest.raises(RessourceIntrouvable, match="Utilisateur 999"):
-        service.creer(item_id=velo.id, borrower_id=999, debut=date(2030, 9, 1), fin=date(2030, 9, 2))
 
 
 def test_reserver_un_item_indisponible_leve_un_conflit(
@@ -107,27 +106,58 @@ def test_reserver_un_item_indisponible_leve_un_conflit(
 
 @pytest.mark.parametrize("statut", ["annulee", "terminee"])
 def test_on_ne_peut_annuler_qu_une_reservation_active(
-    service: ReservationService, db: Session, reservation_du_1_au_5: Reservation, statut: str
+    service: ReservationService,
+    db: Session,
+    reservation_du_1_au_5: Reservation,
+    bob: User,
+    statut: str,
 ) -> None:
     reservation_du_1_au_5.statut = statut
     db.flush()
 
     with pytest.raises(ConflitMetier, match="impossible de l'annuler"):
-        service.annuler(reservation_du_1_au_5.id)
+        service.annuler(reservation_du_1_au_5.id, current_user_id=bob.id)
 
 
-def test_annuler_une_reservation_inexistante_leve_introuvable(service: ReservationService) -> None:
+def test_annuler_une_reservation_inexistante_leve_introuvable(
+    service: ReservationService, bob: User
+) -> None:
     with pytest.raises(RessourceIntrouvable):
-        service.annuler(999)
+        service.annuler(999, current_user_id=bob.id)
+
+
+@pytest.mark.parametrize("qui", ["bob", "alice"], ids=["emprunteur", "proprietaire_de_l_item"])
+def test_emprunteur_et_proprietaire_peuvent_annuler(
+    service: ReservationService,
+    reservation_du_1_au_5: Reservation,
+    qui: str,
+    request: pytest.FixtureRequest,
+) -> None:
+    user: User = request.getfixturevalue(qui)
+
+    assert service.annuler(reservation_du_1_au_5.id, current_user_id=user.id).statut == "annulee"
+
+
+def test_un_tiers_ne_peut_pas_annuler(
+    service: ReservationService, reservation_du_1_au_5: Reservation, chloe: User
+) -> None:
+    with pytest.raises(AccesRefuse):
+        service.annuler(reservation_du_1_au_5.id, current_user_id=chloe.id)
+
+
+def test_supprimer_l_item_d_un_autre_leve_acces_refuse(
+    db: Session, velo: Item, bob: User
+) -> None:
+    with pytest.raises(AccesRefuse):
+        ItemService(ItemRepository(db)).supprimer(velo.id, current_user_id=bob.id)
 
 
 def test_annulation_envoie_une_notification(
-    db: Session, reservation_du_1_au_5: Reservation
+    db: Session, reservation_du_1_au_5: Reservation, bob: User
 ) -> None:
     notifier = Mock()
     service = reservation_service(db, notifier=notifier)
 
-    service.annuler(reservation_du_1_au_5.id)
+    service.annuler(reservation_du_1_au_5.id, current_user_id=bob.id)
 
     notifier.assert_called_once_with(reservation_id=reservation_du_1_au_5.id)
-
