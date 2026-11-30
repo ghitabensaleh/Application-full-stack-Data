@@ -1,0 +1,30 @@
+from app.core.exceptions import AccesRefuse, ConflitMetier, RessourceIntrouvable
+from app.models.avis import Avis
+from app.repositories.avis import AvisRepository
+from app.repositories.reservation import ReservationRepository
+
+
+class AvisService:
+    """Règles de la feature avis. Ne connaît pas HTTP."""
+
+    def __init__(self, avis: AvisRepository, reservations: ReservationRepository) -> None:
+        self.avis = avis
+        self.reservations = reservations
+
+    def creer(
+        self, *, reservation_id: int, auteur_id: int, note: int, commentaire: str | None
+    ) -> Avis:
+        """auteur_id est l'utilisateur connecté : il vient du jeton, jamais du corps."""
+        reservation = self.reservations.get(reservation_id)
+        if reservation is None:
+            raise RessourceIntrouvable(f"Réservation {reservation_id} introuvable")
+        if auteur_id != reservation.borrower_id:
+            raise AccesRefuse("Seul l'emprunteur peut laisser un avis sur ce prêt")
+        if reservation.statut != "terminee":
+            raise ConflitMetier("Le prêt n'est pas terminé : impossible de laisser un avis")
+        # Vérifié ici pour un message clair ; la contrainte UNIQUE de la base reste le rempart.
+        if self.avis.get_par_reservation(reservation_id) is not None:
+            raise ConflitMetier("Un avis a déjà été laissé sur ce prêt")
+        return self.avis.add(
+            Avis(reservation_id=reservation_id, note=note, commentaire=commentaire)
+        )

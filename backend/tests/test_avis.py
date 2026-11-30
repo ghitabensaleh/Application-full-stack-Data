@@ -9,6 +9,10 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Avis
 
 
 def _cloturer(client: TestClient, reservation_id: int):
@@ -65,3 +69,89 @@ def test_ac_01_4_cloture_refusee_si_reservation_pas_active(
 
 def test_ac_01_5_cloture_d_une_reservation_inexistante(client_alice: TestClient) -> None:
     assert _cloturer(client_alice, 999).status_code == 404
+
+
+# --- US-02 : laisser un avis ----------------------------------------------------------------
+
+
+@pytest.fixture
+def pret_termine(client_alice: TestClient, reservation_active: dict[str, Any]) -> dict[str, Any]:
+    """La réservation de Bob sur le vélo d'Alice, clôturée par Alice."""
+    response = _cloturer(client_alice, reservation_active["id"])
+    assert response.status_code == 200
+    return response.json()
+
+
+def _avis(client: TestClient, reservation_id: int, **corps: Any):
+    return client.post(f"/reservations/{reservation_id}/avis", json=corps)
+
+
+@pytest.mark.parametrize("commentaire", ["Vélo impeccable, prêteuse ponctuelle", None])
+def test_ac_02_1_l_emprunteur_laisse_un_avis_sur_un_pret_termine(
+    client_bob: TestClient, pret_termine: dict[str, Any], commentaire: str | None
+) -> None:
+    corps = {"note": 4} if commentaire is None else {"note": 4, "commentaire": commentaire}
+
+    response = _avis(client_bob, pret_termine["id"], **corps)
+
+    assert response.status_code == 201
+    avis = response.json()
+    assert avis["reservation_id"] == pret_termine["id"]
+    assert avis["note"] == 4
+    assert avis["commentaire"] == commentaire
+
+
+def test_ac_02_2_avis_refuse_sans_connexion(
+    client: TestClient, pret_termine: dict[str, Any]
+) -> None:
+    assert _avis(client, pret_termine["id"], note=4).status_code == 401
+
+
+@pytest.mark.parametrize("qui", ["client_alice", "client_chloe"], ids=["preteur", "tiers"])
+def test_ac_02_3_avis_refuse_si_pas_l_emprunteur(
+    pret_termine: dict[str, Any], qui: str, request: pytest.FixtureRequest
+) -> None:
+    client: TestClient = request.getfixturevalue(qui)
+
+    assert _avis(client, pret_termine["id"], note=5).status_code == 403
+
+
+@pytest.mark.parametrize("statut", ["active", "annulee"])
+def test_ac_02_4_avis_refuse_si_pret_pas_termine(
+    client_bob: TestClient, reservation_active: dict[str, Any], statut: str
+) -> None:
+    if statut == "annulee":
+        url = f"/reservations/{reservation_active['id']}"
+        assert client_bob.patch(url, json={"statut": "annulee"}).status_code == 200
+
+    response = _avis(client_bob, reservation_active["id"], note=4)
+
+    assert response.status_code == 409
+
+
+def test_ac_02_5_second_avis_refuse(
+    client_bob: TestClient, pret_termine: dict[str, Any], db: Session
+) -> None:
+    premier = _avis(client_bob, pret_termine["id"], note=5, commentaire="Parfait")
+    assert premier.status_code == 201
+
+    response = _avis(client_bob, pret_termine["id"], note=1, commentaire="Changement d'avis")
+
+    assert response.status_code == 409
+    # Le premier avis est inchangé, et il n'y en a qu'un.
+    avis = db.scalars(select(Avis).where(Avis.reservation_id == pret_termine["id"])).all()
+    assert [(a.note, a.commentaire) for a in avis] == [(5, "Parfait")]
+
+
+@pytest.mark.parametrize("note", [0, 6, 4.5, "quatre"])
+def test_ac_02_6_note_invalide_refusee(
+    client_bob: TestClient, pret_termine: dict[str, Any], note: Any
+) -> None:
+    response = _avis(client_bob, pret_termine["id"], note=note)
+
+    assert response.status_code == 422
+    assert "note" in [erreur["loc"][-1] for erreur in response.json()["detail"]]
+
+
+def test_ac_02_7_avis_sur_une_reservation_inexistante(client_bob: TestClient) -> None:
+    assert _avis(client_bob, 999, note=4).status_code == 404

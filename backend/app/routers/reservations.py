@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, Path, Query
 
-from app.api.deps import CurrentUser, ReservationServiceDep, get_current_user
+from app.api.deps import AvisServiceDep, CurrentUser, ReservationServiceDep, get_current_user
+from app.models.avis import Avis
 from app.models.reservation import Reservation
+from app.schemas.avis import AvisCreate, AvisRead
 from app.schemas.reservation import ReservationCreate, ReservationRead, ReservationUpdate
 
 # Toutes les routes exigent un utilisateur connecté (401 sinon).
@@ -69,3 +71,28 @@ def update_reservation(
     if payload.statut == "terminee":
         return service.cloturer(reservation_id, current_user_id=current_user.id)
     return service.annuler(reservation_id, current_user_id=current_user.id)
+
+
+@router.post(
+    "/{reservation_id}/avis",
+    response_model=AvisRead,
+    status_code=201,
+    responses={
+        403: {"description": "Seul l'emprunteur peut laisser un avis"},
+        **RESPONSE_404,
+        409: {"description": "Prêt pas terminé, ou avis déjà laissé"},
+    },
+)
+def create_avis(
+    payload: AvisCreate,
+    current_user: CurrentUser,
+    service: AvisServiceDep,
+    reservation_id: int = Path(ge=1),
+) -> Avis:
+    # L'auteur vient du jeton, jamais du corps.
+    return service.creer(
+        reservation_id=reservation_id,
+        auteur_id=current_user.id,
+        note=payload.note,
+        commentaire=payload.commentaire,
+    )
