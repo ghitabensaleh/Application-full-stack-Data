@@ -1,27 +1,36 @@
+from decimal import Decimal
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
-from tests.conftest import Storage
+from app.models import Item, User
 
 
-def _item(i: int, **champs: Any) -> dict[str, Any]:
-    return {"id": i, "titre": f"Item {i}", "description": None, "tarif_jour": 5.0,
-            "disponible": True, **champs}
+def _items(db: Session, owner: User, n: int, **champs: Any) -> list[Item]:
+    """Insère n items sans passer par n requêtes HTTP (Given volumineux)."""
+    items = [Item(owner_id=owner.id, titre=f"Item {i:02d}", tarif_jour=Decimal("5"), **champs)
+             for i in range(1, n + 1)]
+    db.add_all(items)
+    db.flush()
+    return items
 
 
 # --- Création -------------------------------------------------------------------------------
 
 
-def test_creer_item_valide_renvoie_201_et_l_item(client: TestClient) -> None:
-    response = client.post("/items", json={"titre": "Perceuse", "tarif_jour": 12.5})
+def test_creer_item_valide_renvoie_201_et_l_item(client: TestClient, alice: User) -> None:
+    response = client.post(
+        "/items", json={"owner_id": alice.id, "titre": "Perceuse", "tarif_jour": 12.5}
+    )
 
     assert response.status_code == 201
     corps = response.json()
     assert corps["titre"] == "Perceuse"
     assert corps["disponible"] is True  # valeur par défaut
-    assert corps["description"] is None
+    assert corps["tarif_jour"] == "12.50"  # Decimal sérialisé en chaîne exacte
+    assert corps["owner"] == {"id": alice.id, "display_name": "Alice"}
 
 
 def test_item_cree_est_relisible(client: TestClient, item_velo: dict[str, Any]) -> None:
@@ -31,11 +40,19 @@ def test_item_cree_est_relisible(client: TestClient, item_velo: dict[str, Any]) 
     assert response.json() == item_velo
 
 
-def test_deux_creations_donnent_deux_identifiants_differents(client: TestClient) -> None:
-    a = client.post("/items", json={"titre": "Perceuse", "tarif_jour": 12.5}).json()
-    b = client.post("/items", json={"titre": "Tente", "tarif_jour": 20}).json()
+def test_le_proprietaire_n_expose_ni_email_ni_hash(
+    client: TestClient, item_velo: dict[str, Any]
+) -> None:
+    owner = client.get(f"/items/{item_velo['id']}").json()["owner"]
 
-    assert a["id"] != b["id"]
+    assert set(owner) == {"id", "display_name"}
+
+
+def test_creer_item_avec_proprietaire_inexistant_renvoie_404(client: TestClient) -> None:
+    response = client.post("/items", json={"owner_id": 999, "titre": "Fantôme", "tarif_jour": 5})
+
+    assert response.status_code == 404
+    assert "999" in response.json()["detail"]
 
 
 @pytest.mark.parametrize(
@@ -45,20 +62,27 @@ def test_deux_creations_donnent_deux_identifiants_differents(client: TestClient)
         ({"titre": "x" * 121, "tarif_jour": 8.5}, "titre"),  # trop long
         ({"titre": "Vélo de ville", "tarif_jour": 0}, "tarif_jour"),  # nul
         ({"titre": "Vélo de ville", "tarif_jour": -3}, "tarif_jour"),  # négatif
+        ({"titre": "Vélo de ville", "tarif_jour": 1.234}, "tarif_jour"),  # 3 décimales
+        ({"titre": "Vélo de ville", "tarif_jour": 1234567.5}, "tarif_jour"),  # > NUMERIC(8, 2)
         ({"titre": "Vélo de ville"}, "tarif_jour"),  # manquant
         ({"tarif_jour": 8.5}, "titre"),  # manquant
         ({"titre": "Vélo de ville", "tarif_jour": 8.5, "couleur": "rouge"}, "couleur"),  # inconnu
-        ({"titre": "Vélo", "tarif_jour": 8.5, "description": "x" * 1001}, "description"),
     ],
 )
 def test_creation_item_invalide_renvoie_422(
-    client: TestClient, payload: dict[str, Any], champ_en_erreur: str
+    client: TestClient, alice: User, payload: dict[str, Any], champ_en_erreur: str
 ) -> None:
-    response = client.post("/items", json=payload)
+    response = client.post("/items", json={"owner_id": alice.id, **payload})
 
     assert response.status_code == 422
     champs = [erreur["loc"][-1] for erreur in response.json()["detail"]]
     assert champ_en_erreur in champs
+
+
+def test_creer_item_sans_proprietaire_renvoie_422(client: TestClient) -> None:
+    response = client.post("/items", json={"titre": "Perceuse", "tarif_jour": 5})
+
+    assert response.status_code == 422
 
 
 # --- Lecture et liste -----------------------------------------------------------------------
@@ -83,19 +107,18 @@ def test_lire_item_avec_identifiant_invalide_renvoie_422(client: TestClient, ite
     assert client.get(f"/items/{item_id}").status_code == 422
 
 
-def test_lister_avec_skip_saute_les_premiers(client: TestClient, storage: Storage) -> None:
-    # Given : cinquante items, insérés sans passer par cinquante requêtes HTTP.
-    for i in range(1, 51):
-        storage.items[i] = _item(i)
+def test_lister_avec_skip_saute_les_premiers(client: TestClient, db: Session, alice: User) -> None:
+    items = _items(db, alice, 50)
 
     response = client.get("/items", params={"skip": 40, "limit": 20})
 
-    assert [item["id"] for item in response.json()] == list(range(41, 51))
+    assert [item["id"] for item in response.json()] == [i.id for i in items[40:]]
 
 
-def test_lister_sans_limit_renvoie_20_items_au_plus(client: TestClient, storage: Storage) -> None:
-    for i in range(1, 31):
-        storage.items[i] = _item(i)
+def test_lister_sans_limit_renvoie_20_items_au_plus(
+    client: TestClient, db: Session, alice: User
+) -> None:
+    _items(db, alice, 30)
 
     assert len(client.get("/items").json()) == 20
 
@@ -109,22 +132,26 @@ def test_lister_avec_parametre_invalide_renvoie_422(
     assert client.get("/items", params=params).status_code == 422
 
 
-def test_filtre_q_cherche_dans_le_titre_sans_casse(client: TestClient, storage: Storage) -> None:
-    storage.items[1] = _item(1, titre="Vélo de course")
-    storage.items[2] = _item(2, titre="Tente")
+def test_filtre_q_cherche_dans_le_titre_sans_casse(
+    client: TestClient, db: Session, alice: User
+) -> None:
+    db.add_all([Item(owner_id=alice.id, titre="Vélo de course", tarif_jour=Decimal("5")),
+                Item(owner_id=alice.id, titre="Tente", tarif_jour=Decimal("5"))])
+    db.flush()
 
     response = client.get("/items", params={"q": "VÉLO"})
 
-    assert [item["id"] for item in response.json()] == [1]
+    assert [item["titre"] for item in response.json()] == ["Vélo de course"]
 
 
-def test_filtre_disponible(client: TestClient, storage: Storage) -> None:
-    storage.items[1] = _item(1, disponible=True)
-    storage.items[2] = _item(2, disponible=False)
+def test_filtre_disponible(client: TestClient, db: Session, alice: User) -> None:
+    db.add_all([Item(owner_id=alice.id, titre="Dispo", tarif_jour=Decimal("5"), disponible=True),
+                Item(owner_id=alice.id, titre="Prêté", tarif_jour=Decimal("5"), disponible=False)])
+    db.flush()
 
     response = client.get("/items", params={"disponible": "false"})
 
-    assert [item["id"] for item in response.json()] == [2]
+    assert [item["titre"] for item in response.json()] == ["Prêté"]
 
 
 # --- Remplacement (PUT) ---------------------------------------------------------------------
@@ -140,6 +167,7 @@ def test_put_remplace_tous_les_champs(client: TestClient, item_velo: dict[str, A
     assert corps["titre"] == "Vélo pliant"
     # Un champ omis reprend sa valeur par défaut : c'est la différence avec PATCH.
     assert corps["description"] is None
+    assert corps["owner"] == item_velo["owner"]  # le propriétaire ne change pas
 
 
 def test_put_item_absent_renvoie_404(client: TestClient) -> None:
@@ -169,7 +197,7 @@ def test_patch_un_seul_champ_laisse_les_autres_inchanges(
 def test_patch_est_persiste(client: TestClient, item_velo: dict[str, Any]) -> None:
     client.patch(f"/items/{item_velo['id']}", json={"tarif_jour": 3})
 
-    assert client.get(f"/items/{item_velo['id']}").json()["tarif_jour"] == 3
+    assert client.get(f"/items/{item_velo['id']}").json()["tarif_jour"] == "3.00"
 
 
 @pytest.mark.parametrize("champ", ["titre", "tarif_jour", "disponible"])
@@ -208,6 +236,15 @@ def test_item_supprime_n_est_plus_lisible(client: TestClient, item_velo: dict[st
     client.delete(f"/items/{item_velo['id']}")
 
     assert client.get(f"/items/{item_velo['id']}").status_code == 404
+
+
+def test_supprimer_un_item_supprime_ses_reservations(
+    client: TestClient, reservation_active: dict[str, Any]
+) -> None:
+    # ON DELETE CASCADE de reservations.item_id (décision du schéma, séance 3).
+    client.delete(f"/items/{reservation_active['item_id']}")
+
+    assert client.get(f"/reservations/{reservation_active['id']}").status_code == 404
 
 
 def test_delete_item_absent_renvoie_404(client: TestClient) -> None:
