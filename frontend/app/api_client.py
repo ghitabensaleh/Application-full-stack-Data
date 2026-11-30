@@ -33,14 +33,19 @@ class ApiError(Exception):
 
 
 class ApiClient:
-    """Porte d'entrée unique du frontend vers l'API du backend."""
+    """Porte d'entrée unique du frontend vers l'API du backend.
+
+    L'instance est partagée par TOUTES les requêtes de tous les utilisateurs : le jeton n'y est
+    donc jamais rangé. Il est passé en paramètre à chaque appel qui en a besoin.
+    """
 
     def __init__(self, base_url: str, timeout: float = 10) -> None:
         self._http = httpx.Client(base_url=base_url, timeout=timeout)
 
-    def _send(self, method: str, url: str, **kwargs: Any) -> Any:
+    def _send(self, method: str, url: str, *, token: str | None = None, **kwargs: Any) -> Any:
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
         try:
-            response = self._http.request(method, url, **kwargs)
+            response = self._http.request(method, url, headers=headers, **kwargs)
         except httpx.RequestError as exc:
             raise ApiError(503, "Le service est momentanément indisponible.") from exc
         if response.is_error:
@@ -51,6 +56,19 @@ class ApiClient:
             raise ApiError(response.status_code, detail)
         return response.json() if response.content else None
 
+    # --- Authentification -----------------------------------------------------------------
+
+    def login(self, email: str, password: str) -> dict[str, Any]:
+        # Formulaire OAuth2 : data= (encodé comme un formulaire), pas json=.
+        return self._send("POST", "/auth/login", data={"username": email, "password": password})
+
+    def register(self, email: str, password: str, display_name: str) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            "/auth/register",
+            json={"email": email, "password": password, "display_name": display_name},
+        )
+
     # --- Items ----------------------------------------------------------------------------
 
     def list_items(self, limit: int = 20) -> list[dict[str, Any]]:
@@ -59,30 +77,37 @@ class ApiClient:
     def get_item(self, item_id: int) -> dict[str, Any]:
         return self._send("GET", f"/items/{item_id}")
 
-    def create_item(self, data: dict[str, Any]) -> dict[str, Any]:
-        return self._send("POST", "/items", json=data)
+    def create_item(self, token: str | None, data: dict[str, Any]) -> dict[str, Any]:
+        return self._send("POST", "/items", token=token, json=data)
 
     # --- Réservations ---------------------------------------------------------------------
 
-    def list_reservations(self, item_id: int) -> list[dict[str, Any]]:
-        return self._send("GET", "/reservations", params={"item_id": item_id, "limit": 100})
+    def list_reservations(self, token: str | None, item_id: int) -> list[dict[str, Any]]:
+        return self._send(
+            "GET", "/reservations", token=token, params={"item_id": item_id, "limit": 100}
+        )
 
     def create_reservation(
-        self, item_id: int, borrower_id: int, date_debut: date, date_fin: date
+        self, token: str | None, item_id: int, date_debut: date, date_fin: date
     ) -> dict[str, Any]:
+        # token peut être None : c'est alors le backend qui répond 401, pas le frontend qui devine.
         return self._send(
             "POST",
             "/reservations",
+            token=token,
             json={
                 "item_id": item_id,
-                "borrower_id": borrower_id,
                 "date_debut": date_debut.isoformat(),
                 "date_fin": date_fin.isoformat(),
             },
         )
 
-    def update_reservation_statut(self, reservation_id: int, statut: str) -> dict[str, Any]:
-        return self._send("PATCH", f"/reservations/{reservation_id}", json={"statut": statut})
+    def update_reservation_statut(
+        self, token: str | None, reservation_id: int, statut: str
+    ) -> dict[str, Any]:
+        return self._send(
+            "PATCH", f"/reservations/{reservation_id}", token=token, json={"statut": statut}
+        )
 
 
 # Instance unique : le seul endroit où l'adresse du backend est lue.

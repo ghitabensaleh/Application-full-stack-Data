@@ -4,23 +4,21 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api_client import ApiError, api_client
+from app.auth import Token
 from app.templating import templates
 
 router = APIRouter()
 
-# TODO séance 5 : provisoire. Le propriétaire et l'emprunteur seront l'utilisateur connecté,
-# déduit du jeton par le backend, et ce champ disparaîtra. 1 = l'utilisateur de démonstration
-# inséré en base (voir README).
-DEMO_USER_ID = 1
-
 
 def render_item_detail(
-    request: Request, item_id: int, status_code: int = 200, **contexte: Any
+    request: Request, item_id: int, token: str | None, status_code: int = 200, **contexte: Any
 ) -> HTMLResponse:
     """Page de détail d'un item avec ses réservations. Réutilisée pour réafficher le formulaire
     de réservation en erreur (routers/reservations.py)."""
-    item = api_client.get_item(item_id)
-    reservations = api_client.list_reservations(item_id)
+    item = api_client.get_item(item_id)  # public
+    # Les réservations exigent un jeton côté backend. Sans cookie, on n'appelle pas : la fiche
+    # reste consultable. Avec un cookie expiré, le backend répond 401 → page de connexion.
+    reservations = api_client.list_reservations(token, item_id) if token else None
     return templates.TemplateResponse(
         request,
         "items/detail.html",
@@ -44,6 +42,7 @@ def new_item_page(request: Request) -> HTMLResponse:
 @router.post("/items")
 def create_item(
     request: Request,
+    token: Token,
     titre: Annotated[str, Form()],
     tarif_jour: Annotated[str, Form()],
     description: Annotated[str, Form()] = "",
@@ -57,9 +56,10 @@ def create_item(
         "disponible": disponible,
     }
     # tarif_jour est transmis tel que saisi : c'est le backend qui valide, pas le frontend.
-    data = {**saisie, "description": description or None, "owner_id": DEMO_USER_ID}
+    # Pas d'owner_id : le backend le déduit du jeton.
+    data = {**saisie, "description": description or None}
     try:
-        item = api_client.create_item(data)
+        item = api_client.create_item(token, data)
     except ApiError as exc:
         if exc.status_code != 422:
             raise
@@ -73,5 +73,5 @@ def create_item(
 
 
 @router.get("/items/{item_id}", response_class=HTMLResponse)
-def item_detail_page(request: Request, item_id: int) -> HTMLResponse:
-    return render_item_detail(request, item_id)
+def item_detail_page(request: Request, item_id: int, token: Token) -> HTMLResponse:
+    return render_item_detail(request, item_id, token)
