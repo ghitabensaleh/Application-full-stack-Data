@@ -8,6 +8,8 @@ class ReservationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     item_id: int = Field(ge=1)
+    # TODO séance 5 : l'emprunteur sera l'utilisateur connecté, pas un champ du corps.
+    borrower_id: int = Field(ge=1)
     date_debut: date
     date_fin: date
 
@@ -20,17 +22,20 @@ class ReservationCreate(BaseModel):
         return self
 
 
-class ReservationRead(BaseModel):
-    id: int
-    item_id: int
-    date_debut: date
-    date_fin: date
-    statut: Literal["active", "annulee"]
-
-
 class ReservationUpdate(BaseModel):
     """Corps du PATCH. Seule transition autorisée par le client : l'annulation."""
 
     model_config = ConfigDict(extra="forbid")
 
     statut: Literal["annulee"]
+
+
+class ReservationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_id: int
+    borrower_id: int
+    date_debut: date
+    date_fin: date
+    statut: Literal["active", "annulee", "terminee"]
