@@ -104,3 +104,25 @@ route reste testé une fois dans `test_items.py` et `test_reservations.py`.
 
 Résultat : 90 tests, 98 % de couverture. Les seules lignes non couvertes sont celles de `get_db`,
 remplacée dans les tests par construction.
+
+## Depuis le TP5 : authentification et autorisations
+
+- `client_alice`, `client_bob`, `client_chloe` : **trois instances distinctes** de `TestClient`,
+  chacune avec son en-tête `Authorization`. Le jeton est fabriqué directement par
+  `create_access_token` : le login a ses propres tests, les autres n'ont pas à le rejouer.
+  `client` reste anonyme.
+- `tests/test_autorisations.py` : chaque ligne de la matrice d'autorisation testée trois fois
+  (anonyme → 401, propriétaire → succès, autre utilisateur → 403).
+- `tests/test_auth.py` : inscription (201, 409, 422), login (le même 401 et le même corps pour
+  un mauvais mot de passe et pour un email inexistant), payload limité à `sub`/`iat`/`exp`,
+  `/auth/me`, six jetons invalides qui donnent le même 401, utilisateur supprimé.
+- `tests/test_security.py` : hachage sans base ni HTTP (sel aléatoire, condensat malformé, autre
+  coût, temps de calcul).
+- `tests/test_services.py` : la propriété vérifiée **dans les services** (`AccesRefuse`), sans
+  HTTP.
+
+Expérience imposée : retirer `CurrentUser` de `DELETE /items/{id}` fait échouer 2 tests, ceux
+de la matrice (anonyme → 401, autre utilisateur → 403), et aucun test nominal.
+
+Résultat : 147 tests, 98 % de couverture (seules les lignes de `get_db`, remplacée dans les
+tests, ne sont pas exécutées).

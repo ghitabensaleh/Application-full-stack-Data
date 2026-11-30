@@ -3,7 +3,7 @@
 Plateforme de prêt de matériel entre étudiants, réalisée dans le cadre du cours *Fullstack data
 application* (ESIEE, 2026).
 
-À ce stade (TP4.2), trois services sont lancés par un seul `docker compose up` :
+À ce stade (TP5), trois services sont lancés par un seul `docker compose up` :
 
 - **`db`** : PostgreSQL 16, données dans un volume nommé ;
 - **`backend/`** : l'API REST FastAPI, organisée en couches (routers / services / repositories /
@@ -26,15 +26,12 @@ cp .env.example .env
 docker compose up --build
 ```
 
-`.env` contient la configuration (identifiants de la base, URL de connexion). Il n'est jamais
-commité : seul `.env.example`, qui documente les variables attendues, l'est.
+`.env` contient la configuration (identifiants de la base, URL de connexion, secret JWT). Il
+n'est jamais commité : seul `.env.example`, qui documente les variables attendues, l'est.
+Remplacez la valeur factice de `JWT_SECRET` par un vrai secret : `openssl rand -hex 32`.
 
-En attendant l'authentification (TP5), le frontend publie et réserve au nom d'un utilisateur de
-démonstration (`id = 1`), à insérer une fois dans une base neuve :
-
-```bash
-docker compose exec db psql -U gearshare -d gearshare -c "INSERT INTO users (email, display_name, password_hash) VALUES ('demo@esiee.fr', 'Démo', 'x');"
-```
+Créez ensuite un compte depuis le site (« Créer un compte ») ou par l'API
+(`POST /auth/register`).
 
 - Site : <http://localhost:8080>
 - API : <http://localhost:8000> (`GET /health` renvoie `{"status": "ok"}`), documentation sur
@@ -59,16 +56,24 @@ transaction annulée après chaque test. Détails : [`TESTS.md`](TESTS.md).
 
 | Méthode | Route | Succès | Erreurs |
 |---|---|---|---|
+| `POST` | `/auth/register` | 201 | 409 (email pris), 422 |
+| `POST` | `/auth/login` (formulaire OAuth2 : `username` = email) | 200 | 401 |
+| `GET` | `/auth/me` 🔒 | 200 | 401 |
 | `GET` | `/items` (`skip`, `limit`, `q`, `disponible`) | 200 | 422 |
-| `POST` | `/items` (`owner_id` obligatoire) | 201 | 404 (propriétaire), 422 |
+| `POST` | `/items` 🔒 (propriétaire = utilisateur connecté) | 201 | 401, 422 |
 | `GET` | `/items/{item_id}` | 200 | 404, 422 |
-| `PUT` | `/items/{item_id}` | 200 | 404, 422 |
-| `PATCH` | `/items/{item_id}` | 200 | 404, 422 |
-| `DELETE` | `/items/{item_id}` | 204 | 404, 422 |
-| `POST` | `/reservations` (`borrower_id` obligatoire) | 201 | 404 (item, emprunteur), 409 (créneau pris, item indisponible), 422 |
-| `GET` | `/reservations` (`item_id`, `skip`, `limit`) | 200 | 422 |
-| `GET` | `/reservations/{reservation_id}` | 200 | 404, 422 |
-| `PATCH` | `/reservations/{reservation_id}` avec `{"statut": "annulee"}` | 200 | 404, 409 (pas active), 422 |
+| `PUT` | `/items/{item_id}` 🔒 propriétaire | 200 | 401, 403, 404, 422 |
+| `PATCH` | `/items/{item_id}` 🔒 propriétaire | 200 | 401, 403, 404, 422 |
+| `DELETE` | `/items/{item_id}` 🔒 propriétaire | 204 | 401, 403, 404, 422 |
+| `POST` | `/reservations` 🔒 (emprunteur = utilisateur connecté) | 201 | 401, 404 (item), 409 (créneau pris, item indisponible), 422 |
+| `GET` | `/reservations` 🔒 (`item_id`, `skip`, `limit`) | 200 | 401, 422 |
+| `GET` | `/reservations/{reservation_id}` 🔒 | 200 | 401, 404, 422 |
+| `PATCH` | `/reservations/{reservation_id}` 🔒 emprunteur ou propriétaire, avec `{"statut": "annulee"}` | 200 | 401, 403, 404, 409 (pas active), 422 |
+
+🔒 : jeton `Authorization: Bearer <jwt>` obligatoire ; sans jeton valide, `401` avec
+`WWW-Authenticate: Bearer`, quelle que soit la cause. La propriété est vérifiée dans les services
+(`403`). Le jeton (HS256) contient seulement `sub`, `iat` et `exp`, et dure 60 minutes : un jeton
+ne se révoque pas, d'où cette durée courte.
 
 Un item expose son propriétaire (`owner` : `id` et `display_name`, jamais l'email ni le hash).
 `tarif_jour` est un décimal exact, sérialisé en chaîne (`"8.50"`).
@@ -81,7 +86,10 @@ Un item expose son propriétaire (`owner` : `id` et `display_name`, jamais l'ema
 | `GET /items` | Liste du matériel |
 | `GET /items/new` | Formulaire de création (déclaré avant `/items/{item_id}`) |
 | `POST /items` | Création, puis redirection `303` vers le détail (Post/Redirect/Get) ; erreur `422` du backend → formulaire réaffiché avec les messages et la saisie |
-| `GET /items/{item_id}` | Détail, réservations de l'item, formulaire de réservation |
+| `GET /connexion`, `POST /connexion` | Connexion : pose le cookie `access_token` (`HttpOnly`, `SameSite=Lax`, `Secure` selon `COOKIE_SECURE`), puis retour à `suivant` (chemin local uniquement) |
+| `GET /inscription`, `POST /inscription` | Création de compte, puis redirection vers la connexion |
+| `POST /deconnexion` | Supprime le cookie (bouton de formulaire, jamais un lien) |
+| `GET /items/{item_id}` | Détail ; réservations et formulaire de réservation si connecté |
 | `POST /items/{item_id}/reservations` | Réservation, puis `303` ; erreur `409`/`422` → page réaffichée avec les messages |
 | `POST /reservations/{reservation_id}` | Annulation : le frontend reçoit un `POST` (formulaire HTML) et appelle `PATCH` sur l'API ; `409` → « Cette réservation est déjà annulée. » |
 
@@ -92,8 +100,11 @@ Règles respectées dans le frontend :
 - l'adresse du backend vient de la variable `API_BASE_URL` (`http://backend:8000` dans Compose :
   dans le conteneur du frontend, `localhost` serait le frontend lui-même) ;
 - aucune règle métier, aucune vérification de dates : c'est le backend qui valide ;
-- provisoire : le propriétaire d'un nouvel item et l'emprunteur sont l'utilisateur de
-  démonstration (`DEMO_USER_ID`, `# TODO séance 5`) ;
+- le jeton est lu dans le cookie et passé en paramètre à chaque appel du client d'API, jamais
+  rangé dans l'instance partagée ; le frontend ne connaît pas `JWT_SECRET` et ne vérifie jamais
+  le jeton ;
+- un `401` du backend (pas connecté, jeton expiré, compte supprimé) renvoie à la page de
+  connexion et efface le cookie ;
 - pas de JavaScript, pas de `|safe` : un titre `<b>Test XSS</b>` s'affiche en texte ;
 - une erreur non traitée par une route (backend arrêté, `404`…) donne une page d'erreur propre,
   jamais une stack trace.
@@ -106,9 +117,9 @@ backend/
 ├── alembic.ini           # sqlalchemy.url vide : l'URL vient de l'environnement
 ├── app/
 │   ├── main.py           # application, traduction exceptions métier → codes HTTP
-│   ├── core/             # config.py (pydantic-settings), exceptions.py (exceptions métier)
+│   ├── core/             # config.py, exceptions.py, security.py (hachage, JWT)
 │   ├── db/session.py     # engine et fabrique de sessions
-│   ├── api/deps.py       # get_db (une transaction par requête), services injectés
+│   ├── api/deps.py       # get_db, get_current_user, services injectés
 │   ├── models/           # modèles SQLAlchemy (users, items, reservations)
 │   ├── schemas/          # contrats Pydantic de l'API
 │   ├── repositories/     # requêtes, aucun commit()
@@ -122,8 +133,9 @@ frontend/
 ├── app/
 │   ├── main.py           # application, fichiers statiques, page d'erreur globale
 │   ├── api_client.py     # le SEUL module qui appelle le backend
+│   ├── auth.py           # lecture du cookie access_token, COOKIE_SECURE
 │   ├── templating.py     # configuration Jinja2
-│   ├── routers/          # items.py, reservations.py : routes de pages
+│   ├── routers/          # auth.py, items.py, reservations.py : routes de pages
 │   ├── templates/        # base.html, erreur.html, items/
 │   └── static/style.css
 ├── Dockerfile
