@@ -1,6 +1,16 @@
+# Secrets et configuration locale : seul .env.example est commité.
+.env
+
+# Python
 __pycache__/
 *.py[cod]
-.DS_Store
+.venv/
+venv/
+
+# Tests
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Système
+.DS_Store
