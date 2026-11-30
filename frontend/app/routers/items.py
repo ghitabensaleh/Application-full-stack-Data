@@ -8,6 +8,11 @@ from app.templating import templates
 
 router = APIRouter()
 
+# TODO séance 5 : provisoire. Le propriétaire et l'emprunteur seront l'utilisateur connecté,
+# déduit du jeton par le backend, et ce champ disparaîtra. 1 = l'utilisateur de démonstration
+# inséré en base (voir README).
+DEMO_USER_ID = 1
+
 
 def render_item_detail(
     request: Request, item_id: int, status_code: int = 200, **contexte: Any
@@ -52,7 +57,7 @@ def create_item(
         "disponible": disponible,
     }
     # tarif_jour est transmis tel que saisi : c'est le backend qui valide, pas le frontend.
-    data = {**saisie, "description": description or None}
+    data = {**saisie, "description": description or None, "owner_id": DEMO_USER_ID}
     try:
         item = api_client.create_item(data)
     except ApiError as exc:
