@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Avis
@@ -217,3 +218,27 @@ def test_la_reputation_ne_compte_que_les_avis_de_cet_item(
     annonce = client_bob.get(f"/items/{item_velo['id']}").json()
 
     assert (annonce["note_moyenne"], annonce["nb_avis"]) == (None, 0)
+
+
+# --- Contraintes de la table avis (garanties par la base, même si le service est contourné) ---
+
+
+def test_la_base_refuse_deux_avis_sur_la_meme_reservation(
+    db: Session, pret_termine: dict[str, Any]
+) -> None:
+    db.add(Avis(reservation_id=pret_termine["id"], note=5))
+    db.flush()
+    db.add(Avis(reservation_id=pret_termine["id"], note=1))
+
+    with pytest.raises(IntegrityError, match="avis_reservation_id_unique"):
+        db.flush()
+
+
+@pytest.mark.parametrize("note", [0, 6])
+def test_la_base_refuse_une_note_hors_bornes(
+    db: Session, pret_termine: dict[str, Any], note: int
+) -> None:
+    db.add(Avis(reservation_id=pret_termine["id"], note=note))
+
+    with pytest.raises(IntegrityError, match="avis_note_bornee"):
+        db.flush()

@@ -77,6 +77,14 @@ class ReservationService:
             logger.exception("Échec de la notification d'annulation %s", reservation_id)
         return reservation
 
+    def changer_statut(
+        self, reservation_id: int, statut: str, *, current_user_id: int
+    ) -> Reservation:
+        """Transition demandée par le client : `annulee` ou `terminee` (clôture du prêt)."""
+        if statut == "terminee":
+            return self.cloturer(reservation_id, current_user_id=current_user_id)
+        return self.annuler(reservation_id, current_user_id=current_user_id)
+
     def cloturer(self, reservation_id: int, *, current_user_id: int) -> Reservation:
         """Le prêt est terminé : seul le propriétaire du matériel le déclare, et seulement pour
         une réservation encore active. C'est ce statut qui ouvre le droit à un avis."""

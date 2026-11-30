@@ -68,9 +68,7 @@ def update_reservation(
 ) -> Reservation:
     """`annulee` : emprunteur ou propriétaire du matériel. `terminee` (clôture du prêt) :
     propriétaire du matériel seulement. Dans les deux cas, la réservation doit être active."""
-    if payload.statut == "terminee":
-        return service.cloturer(reservation_id, current_user_id=current_user.id)
-    return service.annuler(reservation_id, current_user_id=current_user.id)
+    return service.changer_statut(reservation_id, payload.statut, current_user_id=current_user.id)
 
 
 @router.post(

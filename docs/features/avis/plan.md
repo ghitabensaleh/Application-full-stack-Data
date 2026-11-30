@@ -1,7 +1,7 @@
 # Plan d'implémentation — Avis sur les prêts terminés
 
 **Fiche** : [fiche.md](fiche.md)
-**Statut** : validé
+**Statut** : livré
 
 ## 1. Rappel du périmètre
 
@@ -139,6 +139,10 @@
 | AC-03.1 | `test_ac_03_1_l_annonce_affiche_moyenne_et_nombre_d_avis` | 4 |
 | AC-03.2 | `test_ac_03_2_annonce_sans_avis` | 4 |
 | AC-03.3 | `test_ac_03_3_reputation_visible_sans_connexion` | 4 |
+
+Ajoutés à la revue : `test_la_base_refuse_deux_avis_sur_la_meme_reservation` et
+`test_la_base_refuse_une_note_hors_bornes` (contraintes de la table, étape 2), voir
+[revue.md](revue.md).
 
 ## 5. Migration et retour arrière
 

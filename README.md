@@ -61,14 +61,15 @@ transaction annulée après chaque test. Détails : [`TESTS.md`](TESTS.md).
 | `GET` | `/auth/me` 🔒 | 200 | 401 |
 | `GET` | `/items` (`skip`, `limit`, `q`, `disponible`) | 200 | 422 |
 | `POST` | `/items` 🔒 (propriétaire = utilisateur connecté) | 201 | 401, 422 |
-| `GET` | `/items/{item_id}` | 200 | 404, 422 |
+| `GET` | `/items/{item_id}` (avec `note_moyenne` et `nb_avis`) | 200 | 404, 422 |
 | `PUT` | `/items/{item_id}` 🔒 propriétaire | 200 | 401, 403, 404, 422 |
 | `PATCH` | `/items/{item_id}` 🔒 propriétaire | 200 | 401, 403, 404, 422 |
 | `DELETE` | `/items/{item_id}` 🔒 propriétaire | 204 | 401, 403, 404, 422 |
 | `POST` | `/reservations` 🔒 (emprunteur = utilisateur connecté) | 201 | 401, 404 (item), 409 (créneau pris, item indisponible), 422 |
 | `GET` | `/reservations` 🔒 (`item_id`, `skip`, `limit`) | 200 | 401, 422 |
 | `GET` | `/reservations/{reservation_id}` 🔒 | 200 | 401, 404, 422 |
-| `PATCH` | `/reservations/{reservation_id}` 🔒 emprunteur ou propriétaire, avec `{"statut": "annulee"}` | 200 | 401, 403, 404, 409 (pas active), 422 |
+| `PATCH` | `/reservations/{reservation_id}` 🔒 avec `{"statut": "annulee"}` (emprunteur ou propriétaire) ou `{"statut": "terminee"}` (clôture du prêt, propriétaire du matériel) | 200 | 401, 403, 404, 409 (pas active), 422 |
+| `POST` | `/reservations/{reservation_id}/avis` 🔒 emprunteur d'un prêt terminé, note 1 à 5 | 201 | 401, 403, 404, 409 (pas terminé, avis déjà laissé), 422 |
 
 🔒 : jeton `Authorization: Bearer <jwt>` obligatoire ; sans jeton valide, `401` avec
 `WWW-Authenticate: Bearer`, quelle que soit la cause. La propriété est vérifiée dans les services
@@ -149,3 +150,12 @@ REVIEW.md                 # review du code généré et corrections apportées (
 TESTS.md                  # stratégie de test du backend (TP2)
 tp-db/                    # TP3 : PostgreSQL seul (schéma, requêtes, index), voir tp-db/README.md
 ```
+
+## Features
+
+Chaque feature suit le même parcours : fiche, plan validé, implémentation étape par étape, revue,
+pull request. Les instructions communes aux agents de code sont dans [`AGENTS.md`](AGENTS.md).
+
+| Feature | Fiche | Plan | Revue |
+|---|---|---|---|
+| Avis sur les prêts terminés | [fiche](docs/features/avis/fiche.md) | [plan](docs/features/avis/plan.md) | [revue](docs/features/avis/revue.md) |
