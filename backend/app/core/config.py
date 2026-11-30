@@ -11,5 +11,9 @@ class Settings(BaseSettings):
     test_database_url: str | None = None
     sql_echo: bool = False
 
+    # Pas de valeur par défaut : sans JWT_SECRET, le backend refuse de démarrer.
+    jwt_secret: str
+    jwt_expire_minutes: int = 60
+
 
 settings = Settings()

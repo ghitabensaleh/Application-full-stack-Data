@@ -46,6 +46,8 @@ services:
     # Pas d'env_file : le frontend n'a besoin que de l'adresse du backend, pas des secrets.
     environment:
       API_BASE_URL: http://backend:8000
+      # Non secret : false en local (HTTP), true dès que le site est servi en HTTPS.
+      COOKIE_SECURE: "false"
     depends_on:
       - backend
     ports:
