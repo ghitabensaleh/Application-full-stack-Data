@@ -53,7 +53,7 @@ def get_reservation(
     "/{reservation_id}",
     response_model=ReservationRead,
     responses={
-        403: {"description": "Ni l'emprunteur ni le propriétaire"},
+        403: {"description": "Pas le droit de faire cette transition"},
         **RESPONSE_404,
         **RESPONSE_409,
     },
@@ -64,5 +64,8 @@ def update_reservation(
     service: ReservationServiceDep,
     reservation_id: int = Path(ge=1),
 ) -> Reservation:
-    """Seul `{"statut": "annulee"}` est accepté ; emprunteur ou propriétaire du matériel."""
+    """`annulee` : emprunteur ou propriétaire du matériel. `terminee` (clôture du prêt) :
+    propriétaire du matériel seulement. Dans les deux cas, la réservation doit être active."""
+    if payload.statut == "terminee":
+        return service.cloturer(reservation_id, current_user_id=current_user.id)
     return service.annuler(reservation_id, current_user_id=current_user.id)

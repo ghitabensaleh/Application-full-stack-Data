@@ -155,7 +155,7 @@ def test_annuler_reservation_absente_renvoie_404(client_bob: TestClient) -> None
     assert client_bob.patch("/reservations/999", json={"statut": "annulee"}).status_code == 404
 
 
-@pytest.mark.parametrize("payload", [{"statut": "active"}, {"statut": "terminee"}, {}])
+@pytest.mark.parametrize("payload", [{"statut": "active"}, {"statut": "inconnu"}, {}])
 def test_patch_avec_un_autre_statut_renvoie_422(
     client_bob: TestClient, reservation_active: dict[str, Any], payload: dict[str, Any]
 ) -> None:
