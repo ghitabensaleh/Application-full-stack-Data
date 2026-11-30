@@ -71,7 +71,7 @@ def get_auth_service(db: DbSession) -> AuthService:
 
 
 def get_item_service(db: DbSession) -> ItemService:
-    return ItemService(ItemRepository(db))
+    return ItemService(ItemRepository(db), AvisRepository(db))
 
 
 def get_reservation_service(db: DbSession) -> ReservationService:

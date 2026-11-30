@@ -57,3 +57,10 @@ class ItemRead(BaseModel):
     tarif_jour: Decimal
     disponible: bool
     owner: OwnerRead
+
+
+class ItemDetail(ItemRead):
+    """Lecture d'une annonce : l'item et sa réputation, calculée à la lecture."""
+
+    note_moyenne: float | None  # arrondie à une décimale ; None tant qu'il n'y a aucun avis
+    nb_avis: int

@@ -155,3 +155,65 @@ def test_ac_02_6_note_invalide_refusee(
 
 def test_ac_02_7_avis_sur_une_reservation_inexistante(client_bob: TestClient) -> None:
     assert _avis(client_bob, 999, note=4).status_code == 404
+
+
+# --- US-03 : voir la réputation sur l'annonce -------------------------------------------------
+
+
+def _pret_termine_avec_avis(
+    client_alice: TestClient, client_emprunteur: TestClient, item_id: int, debut: str, fin: str,
+    note: int,
+) -> None:
+    """Un prêt de l'item, clôturé par Alice, puis noté par l'emprunteur."""
+    resa = client_emprunteur.post(
+        "/reservations", json={"item_id": item_id, "date_debut": debut, "date_fin": fin}
+    ).json()
+    assert _cloturer(client_alice, resa["id"]).status_code == 200
+    assert _avis(client_emprunteur, resa["id"], note=note).status_code == 201
+
+
+def test_ac_03_1_l_annonce_affiche_moyenne_et_nombre_d_avis(
+    client_alice: TestClient,
+    client_bob: TestClient,
+    client_chloe: TestClient,
+    item_velo: dict[str, Any],
+) -> None:
+    _pret_termine_avec_avis(client_alice, client_bob, item_velo["id"], "2030-09-01", "2030-09-03", 5)
+    _pret_termine_avec_avis(client_alice, client_chloe, item_velo["id"], "2030-09-10", "2030-09-12", 4)
+
+    annonce = client_bob.get(f"/items/{item_velo['id']}").json()
+
+    assert annonce["note_moyenne"] == 4.5
+    assert annonce["nb_avis"] == 2
+
+
+def test_ac_03_2_annonce_sans_avis(client: TestClient, item_velo: dict[str, Any]) -> None:
+    annonce = client.get(f"/items/{item_velo['id']}").json()
+
+    assert annonce["nb_avis"] == 0
+    assert annonce["note_moyenne"] is None
+
+
+def test_ac_03_3_reputation_visible_sans_connexion(
+    client: TestClient,
+    client_alice: TestClient,
+    client_bob: TestClient,
+    item_velo: dict[str, Any],
+) -> None:
+    _pret_termine_avec_avis(client_alice, client_bob, item_velo["id"], "2030-09-01", "2030-09-03", 3)
+
+    response = client.get(f"/items/{item_velo['id']}")
+
+    assert response.status_code == 200
+    assert (response.json()["note_moyenne"], response.json()["nb_avis"]) == (3.0, 1)
+
+
+def test_la_reputation_ne_compte_que_les_avis_de_cet_item(
+    client_alice: TestClient, client_bob: TestClient, item_velo: dict[str, Any]
+) -> None:
+    autre = client_alice.post("/items", json={"titre": "Perceuse", "tarif_jour": 5}).json()
+    _pret_termine_avec_avis(client_alice, client_bob, autre["id"], "2030-09-01", "2030-09-03", 1)
+
+    annonce = client_bob.get(f"/items/{item_velo['id']}").json()
+
+    assert (annonce["note_moyenne"], annonce["nb_avis"]) == (None, 0)

@@ -35,7 +35,7 @@ def test_item_cree_est_relisible(client: TestClient, item_velo: dict[str, Any]) 
     response = client.get(f"/items/{item_velo['id']}")
 
     assert response.status_code == 200
-    assert response.json() == item_velo
+    assert response.json() == {**item_velo, "note_moyenne": None, "nb_avis": 0}
 
 
 def test_le_proprietaire_n_expose_ni_email_ni_hash(

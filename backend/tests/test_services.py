@@ -17,6 +17,7 @@ from app.core.exceptions import (
     RessourceIntrouvable,
 )
 from app.models import Item, Reservation, User
+from app.repositories.avis import AvisRepository
 from app.repositories.item import ItemRepository
 from app.services.item import ItemService
 from app.services.reservation import ReservationService
@@ -149,7 +150,9 @@ def test_supprimer_l_item_d_un_autre_leve_acces_refuse(
     db: Session, velo: Item, bob: User
 ) -> None:
     with pytest.raises(AccesRefuse):
-        ItemService(ItemRepository(db)).supprimer(velo.id, current_user_id=bob.id)
+        ItemService(ItemRepository(db), AvisRepository(db)).supprimer(
+            velo.id, current_user_id=bob.id
+        )
 
 
 def test_annulation_envoie_une_notification(

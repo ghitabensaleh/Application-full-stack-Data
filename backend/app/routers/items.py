@@ -2,7 +2,7 @@ from fastapi import APIRouter, Path, Query, Response
 
 from app.api.deps import CurrentUser, ItemServiceDep
 from app.models.item import Item
-from app.schemas.item import ItemCreate, ItemRead, ItemReplace, ItemUpdate
+from app.schemas.item import ItemCreate, ItemDetail, ItemRead, ItemReplace, ItemUpdate
 
 router = APIRouter(prefix="/items", tags=["items"])
 
@@ -26,9 +26,14 @@ def create_item(payload: ItemCreate, current_user: CurrentUser, service: ItemSer
     return service.creer(payload.model_dump(), owner_id=current_user.id)
 
 
-@router.get("/{item_id}", response_model=ItemRead)
-def get_item(service: ItemServiceDep, item_id: int = Path(ge=1)) -> Item:
-    return service.get(item_id)
+# Lecture publique d'une annonce, avec sa réputation (note moyenne et nombre d'avis).
+@router.get("/{item_id}", response_model=ItemDetail)
+def get_item(service: ItemServiceDep, item_id: int = Path(ge=1)) -> ItemDetail:
+    item = service.get(item_id)
+    note_moyenne, nb_avis = service.reputation(item_id)
+    return ItemDetail(
+        **ItemRead.model_validate(item).model_dump(), note_moyenne=note_moyenne, nb_avis=nb_avis
+    )
 
 
 # Écritures réservées au propriétaire : vérifié dans le service (403 sinon).
