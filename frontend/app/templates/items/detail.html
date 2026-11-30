@@ -16,10 +16,37 @@
 {% if params.get("annulation") == "deja" %}
   <p class="alerte alerte-erreur">Cette réservation est déjà annulée.</p>
 {% endif %}
+{% if params.get("cloture") == "ok" %}
+  <p class="alerte alerte-succes">Le prêt est clôturé : l'emprunteur peut maintenant laisser un avis.</p>
+{% endif %}
+{% if params.get("cloture") == "pas_active" %}
+  <p class="alerte alerte-erreur">Cette réservation n'est plus en cours : elle ne peut pas être clôturée.</p>
+{% endif %}
+{% if params.get("refus") == "droit" %}
+  <p class="alerte alerte-erreur">Vous n'avez pas le droit de faire cette action.</p>
+{% endif %}
+{% if params.get("avis") == "ok" %}
+  <p class="alerte alerte-succes">Merci, votre avis est enregistré.</p>
+{% endif %}
+{% if erreurs_avis %}
+  <div class="alerte alerte-erreur">
+    <p>L'avis n'a pas été enregistré :</p>
+    <ul>
+      {% for erreur in erreurs_avis %}<li>{{ erreur }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}
 
 <h1>{{ item.titre }}</h1>
 <p>{{ item.description or "Pas de description." }}</p>
 <p><strong>{{ item.tarif_jour }} € / jour</strong> — {{ "Disponible" if item.disponible else "Indisponible" }}</p>
+<p class="reputation">
+  {% if item.nb_avis %}
+    Note moyenne : <strong>{{ item.note_moyenne }} / 5</strong> ({{ item.nb_avis }} avis)
+  {% else %}
+    Aucun avis pour l'instant.
+  {% endif %}
+</p>
 
 <h2>Réservations</h2>
 {% if reservations is none %}
@@ -42,6 +69,24 @@
                 <input type="hidden" name="statut" value="annulee">
                 <input type="hidden" name="item_id" value="{{ item.id }}">
                 <button type="submit">Annuler</button>
+              </form>
+              {# Réservé au propriétaire du matériel : c'est le backend qui le vérifie. #}
+              <form method="post" action="/reservations/{{ reservation.id }}" class="en-ligne">
+                <input type="hidden" name="statut" value="terminee">
+                <input type="hidden" name="item_id" value="{{ item.id }}">
+                <button type="submit">Clôturer</button>
+              </form>
+            {% elif reservation.statut == "terminee" %}
+              {# Réservé à l'emprunteur, une seule fois : c'est le backend qui le vérifie. #}
+              <form method="post" action="/reservations/{{ reservation.id }}/avis" class="avis">
+                <input type="hidden" name="item_id" value="{{ item.id }}">
+                <label for="note-{{ reservation.id }}">Note</label>
+                <select id="note-{{ reservation.id }}" name="note" required>
+                  {% for n in range(5, 0, -1) %}<option value="{{ n }}">{{ n }} / 5</option>{% endfor %}
+                </select>
+                <label for="commentaire-{{ reservation.id }}">Commentaire (optionnel)</label>
+                <textarea id="commentaire-{{ reservation.id }}" name="commentaire" rows="2" maxlength="1000"></textarea>
+                <button type="submit">Laisser un avis</button>
               </form>
             {% endif %}
           </td>
