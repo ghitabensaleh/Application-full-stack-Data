@@ -81,3 +81,26 @@ Aucune mutation n'est passée inaperçue.
 
 `max(FAKE_DB) + 1` réutilise l'identifiant d'un item supprimé s'il était le dernier. C'est
 acceptable pour un stockage en mémoire : PostgreSQL attribuera les identifiants plus tard.
+
+## Depuis le TP4.2 : la même suite, sur PostgreSQL
+
+Les dictionnaires en mémoire ont été remplacés par PostgreSQL. La forme des tests ne change pas
+(`TestClient`, Given/When/Then, `parametrize`, fixtures dans `conftest.py`) ; seule la préparation
+de l'état évolue :
+
+| Séance 2 | TP4.2 |
+|---|---|
+| `Storage` + `reset_all()` sur les dictionnaires | fixture `db` : une session dans une transaction **annulée** à la fin de chaque test |
+| `client` dépend de `storage` | `client` dépend de `db`, injectée par `app.dependency_overrides[get_db]` |
+| `storage.items[i] = {...}` pour un Given volumineux | `db.add_all([...])` + `flush()` |
+| `monkeypatch` sur la notification | notification **injectée** dans `ReservationService` |
+
+La base de test (`gearshare_test`) est construite par `alembic downgrade base` puis
+`upgrade head` au début de la session pytest : les migrations sont donc testées à chaque lancement.
+
+Les règles métier des réservations sont testées **dans le service, sans HTTP**
+(`tests/test_services.py`), dont les 9 cas de chevauchement paramétrés ; le contrat HTTP de chaque
+route reste testé une fois dans `test_items.py` et `test_reservations.py`.
+
+Résultat : 90 tests, 98 % de couverture. Les seules lignes non couvertes sont celles de `get_db`,
+remplacée dans les tests par construction.

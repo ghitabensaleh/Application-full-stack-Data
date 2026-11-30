@@ -3,15 +3,18 @@
 Plateforme de prêt de matériel entre étudiants, réalisée dans le cadre du cours *Fullstack data
 application* (ESIEE, 2026).
 
-À ce stade (TP4.1), le dépôt contient deux applications lancées par un seul `docker compose up` :
+À ce stade (TP4.2), trois services sont lancés par un seul `docker compose up` :
 
-- **`backend/`** : l'API REST FastAPI, avec ses ressources `items` et `reservations` stockées
-  **en mémoire** (les données sont perdues au redémarrage du backend) ;
+- **`db`** : PostgreSQL 16, données dans un volume nommé ;
+- **`backend/`** : l'API REST FastAPI, organisée en couches (routers / services / repositories /
+  models / schemas) avec SQLAlchemy 2.0 et des migrations Alembic ;
 - **`frontend/`** : une seconde application FastAPI qui sert des pages HTML (Jinja2) et ne
   communique avec le backend **que par son API REST**.
 
+Un service `migrate` applique les migrations avant que le backend ne démarre.
+
 ```text
-navigateur ──HTML──► frontend :8080 ──HTTP/JSON──► backend :8000
+navigateur ──HTML──► frontend :8080 ──HTTP/JSON──► backend :8000 ──SQL──► db (PostgreSQL)
 ```
 
 ## Démarrer
@@ -19,7 +22,18 @@ navigateur ──HTML──► frontend :8080 ──HTTP/JSON──► backend :
 Prérequis : Docker Desktop lancé.
 
 ```bash
+cp .env.example .env
 docker compose up --build
+```
+
+`.env` contient la configuration (identifiants de la base, URL de connexion). Il n'est jamais
+commité : seul `.env.example`, qui documente les variables attendues, l'est.
+
+En attendant l'authentification (TP5), le frontend publie et réserve au nom d'un utilisateur de
+démonstration (`id = 1`), à insérer une fois dans une base neuve :
+
+```bash
+docker compose exec db psql -U gearshare -d gearshare -c "INSERT INTO users (email, display_name, password_hash) VALUES ('demo@esiee.fr', 'Démo', 'x');"
 ```
 
 - Site : <http://localhost:8080>
@@ -29,29 +43,35 @@ docker compose up --build
 Les dossiers `app/` des deux services sont montés dans les conteneurs, et uvicorn tourne avec
 `--reload` : chaque sauvegarde est prise en compte sans reconstruire l'image.
 
+Pour repartir d'une base vide : `docker compose down -v && docker compose up --build`.
+
 ## Tests
 
 ```bash
 docker compose exec backend pytest --cov=app --cov-report=term-missing
 ```
 
-Cas couverts, couverture et tests de mutation : [`TESTS.md`](TESTS.md).
+Les tests tournent sur une base PostgreSQL dédiée, `gearshare_test` (créée au premier démarrage
+par `db/init/01-base-de-test.sql`), reconstruite par les migrations à chaque lancement, avec une
+transaction annulée après chaque test. Détails : [`TESTS.md`](TESTS.md).
 
 ## Routes du backend
 
 | Méthode | Route | Succès | Erreurs |
 |---|---|---|---|
 | `GET` | `/items` (`skip`, `limit`, `q`, `disponible`) | 200 | 422 |
-| `POST` | `/items` | 201 | 422 |
+| `POST` | `/items` (`owner_id` obligatoire) | 201 | 404 (propriétaire), 422 |
 | `GET` | `/items/{item_id}` | 200 | 404, 422 |
 | `PUT` | `/items/{item_id}` | 200 | 404, 422 |
 | `PATCH` | `/items/{item_id}` | 200 | 404, 422 |
 | `DELETE` | `/items/{item_id}` | 204 | 404, 422 |
-| `POST` | `/reservations` | 201 | 422 (dont `date_fin <= date_debut`) |
-| `GET` | `/reservations` (`item_id`, `limit`) | 200 | 422 |
+| `POST` | `/reservations` (`borrower_id` obligatoire) | 201 | 404 (item, emprunteur), 409 (créneau pris, item indisponible), 422 |
+| `GET` | `/reservations` (`item_id`, `skip`, `limit`) | 200 | 422 |
 | `GET` | `/reservations/{reservation_id}` | 200 | 404, 422 |
-| `PATCH` | `/reservations/{reservation_id}` avec `{"statut": "annulee"}` | 200 | 404, 409 (déjà annulée), 422 |
-| `POST` | `/reservations/{reservation_id}/annuler` (route du TP1) | 200 | 404, 409, 422 |
+| `PATCH` | `/reservations/{reservation_id}` avec `{"statut": "annulee"}` | 200 | 404, 409 (pas active), 422 |
+
+Un item expose son propriétaire (`owner` : `id` et `display_name`, jamais l'email ni le hash).
+`tarif_jour` est un décimal exact, sérialisé en chaîne (`"8.50"`).
 
 ## Pages du frontend
 
@@ -62,7 +82,7 @@ Cas couverts, couverture et tests de mutation : [`TESTS.md`](TESTS.md).
 | `GET /items/new` | Formulaire de création (déclaré avant `/items/{item_id}`) |
 | `POST /items` | Création, puis redirection `303` vers le détail (Post/Redirect/Get) ; erreur `422` du backend → formulaire réaffiché avec les messages et la saisie |
 | `GET /items/{item_id}` | Détail, réservations de l'item, formulaire de réservation |
-| `POST /items/{item_id}/reservations` | Réservation, puis `303` ; erreur `422` → page réaffichée avec les messages |
+| `POST /items/{item_id}/reservations` | Réservation, puis `303` ; erreur `409`/`422` → page réaffichée avec les messages |
 | `POST /reservations/{reservation_id}` | Annulation : le frontend reçoit un `POST` (formulaire HTML) et appelle `PATCH` sur l'API ; `409` → « Cette réservation est déjà annulée. » |
 
 Règles respectées dans le frontend :
@@ -72,6 +92,8 @@ Règles respectées dans le frontend :
 - l'adresse du backend vient de la variable `API_BASE_URL` (`http://backend:8000` dans Compose :
   dans le conteneur du frontend, `localhost` serait le frontend lui-même) ;
 - aucune règle métier, aucune vérification de dates : c'est le backend qui valide ;
+- provisoire : le propriétaire d'un nouvel item et l'emprunteur sont l'utilisateur de
+  démonstration (`DEMO_USER_ID`, `# TODO séance 5`) ;
 - pas de JavaScript, pas de `|safe` : un titre `<b>Test XSS</b>` s'affiche en texte ;
 - une erreur non traitée par une route (backend arrêté, `404`…) donne une page d'erreur propre,
   jamais une stack trace.
@@ -80,8 +102,19 @@ Règles respectées dans le frontend :
 
 ```text
 backend/
-├── app/                  # API : main.py, routers/, schemas/
-├── tests/                # suite pytest (TestClient, fixtures dans conftest.py)
+├── alembic/versions/     # migrations, relues et testées en aller-retour
+├── alembic.ini           # sqlalchemy.url vide : l'URL vient de l'environnement
+├── app/
+│   ├── main.py           # application, traduction exceptions métier → codes HTTP
+│   ├── core/             # config.py (pydantic-settings), exceptions.py (exceptions métier)
+│   ├── db/session.py     # engine et fabrique de sessions
+│   ├── api/deps.py       # get_db (une transaction par requête), services injectés
+│   ├── models/           # modèles SQLAlchemy (users, items, reservations)
+│   ├── schemas/          # contrats Pydantic de l'API
+│   ├── repositories/     # requêtes, aucun commit()
+│   ├── services/         # règles métier, aucune notion d'HTTP
+│   └── routers/          # routes : traduction HTTP ↔ service
+├── tests/                # suite pytest sur la base de test
 ├── Dockerfile
 ├── pytest.ini
 └── requirements.txt
@@ -95,7 +128,10 @@ frontend/
 │   └── static/style.css
 ├── Dockerfile
 └── requirements.txt
-docker-compose.yml        # services backend et frontend
+db/init/                  # scripts joués au premier démarrage de PostgreSQL (base de test)
+docs/                     # choix et reviews du TP4.2 (migrations, couches, chevauchement)
+docker-compose.yml        # services db, migrate, backend, frontend
+.env.example              # variables attendues (copier en .env)
 SPEC-reservations.md      # spécification donnée à l'agent pour générer reservations (TP1)
 REVIEW.md                 # review du code généré et corrections apportées (TP1)
 TESTS.md                  # stratégie de test du backend (TP2)
