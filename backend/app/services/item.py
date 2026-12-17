@@ -2,18 +2,25 @@ from typing import Any
 
 from app.core.exceptions import AccesRefuse, RessourceIntrouvable
 from app.models.item import Item
+from app.repositories.avis import AvisRepository
 from app.repositories.item import ItemRepository
 
 
 class ItemService:
-    def __init__(self, items: ItemRepository) -> None:
+    def __init__(self, items: ItemRepository, avis: AvisRepository) -> None:
         self.items = items
+        self.avis = avis
 
     def get(self, item_id: int) -> Item:
         item = self.items.get(item_id)
         if item is None:
             raise RessourceIntrouvable(f"Item {item_id} introuvable")
         return item
+
+    def reputation(self, item_id: int) -> tuple[float | None, int]:
+        """Note moyenne (arrondie à une décimale, None sans avis) et nombre d'avis."""
+        moyenne, nombre = self.avis.reputation_item(item_id)
+        return (round(moyenne, 1) if moyenne is not None else None), nombre
 
     def _get_possede(self, item_id: int, current_user_id: int) -> Item:
         # Règle métier : seul le propriétaire modifie son matériel, quel que soit le point

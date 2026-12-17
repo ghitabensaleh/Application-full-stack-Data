@@ -82,7 +82,7 @@ def test_ecriture_item_autre_utilisateur_403(
 
     assert response.status_code == 403
     # Et l'item d'Alice n'a pas bougé.
-    assert client_alice.get(f"/items/{item_velo['id']}").json() == item_velo
+    assert client_alice.get(f"/items/{item_velo['id']}").json() == {**item_velo, "note_moyenne": None, "nb_avis": 0}
 
 
 def test_autre_utilisateur_sur_item_inexistant_404(client_bob: TestClient) -> None:

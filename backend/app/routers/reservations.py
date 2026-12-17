@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, Path, Query
 
-from app.api.deps import CurrentUser, ReservationServiceDep, get_current_user
+from app.api.deps import AvisServiceDep, CurrentUser, ReservationServiceDep, get_current_user
+from app.models.avis import Avis
 from app.models.reservation import Reservation
+from app.schemas.avis import AvisCreate, AvisRead
 from app.schemas.reservation import ReservationCreate, ReservationRead, ReservationUpdate
 
 # Toutes les routes exigent un utilisateur connecté (401 sinon).
@@ -53,7 +55,7 @@ def get_reservation(
     "/{reservation_id}",
     response_model=ReservationRead,
     responses={
-        403: {"description": "Ni l'emprunteur ni le propriétaire"},
+        403: {"description": "Pas le droit de faire cette transition"},
         **RESPONSE_404,
         **RESPONSE_409,
     },
@@ -64,5 +66,31 @@ def update_reservation(
     service: ReservationServiceDep,
     reservation_id: int = Path(ge=1),
 ) -> Reservation:
-    """Seul `{"statut": "annulee"}` est accepté ; emprunteur ou propriétaire du matériel."""
-    return service.annuler(reservation_id, current_user_id=current_user.id)
+    """`annulee` : emprunteur ou propriétaire du matériel. `terminee` (clôture du prêt) :
+    propriétaire du matériel seulement. Dans les deux cas, la réservation doit être active."""
+    return service.changer_statut(reservation_id, payload.statut, current_user_id=current_user.id)
+
+
+@router.post(
+    "/{reservation_id}/avis",
+    response_model=AvisRead,
+    status_code=201,
+    responses={
+        403: {"description": "Seul l'emprunteur peut laisser un avis"},
+        **RESPONSE_404,
+        409: {"description": "Prêt pas terminé, ou avis déjà laissé"},
+    },
+)
+def create_avis(
+    payload: AvisCreate,
+    current_user: CurrentUser,
+    service: AvisServiceDep,
+    reservation_id: int = Path(ge=1),
+) -> Avis:
+    # L'auteur vient du jeton, jamais du corps.
+    return service.creer(
+        reservation_id=reservation_id,
+        auteur_id=current_user.id,
+        note=payload.note,
+        commentaire=payload.commentaire,
+    )

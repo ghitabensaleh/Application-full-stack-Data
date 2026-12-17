@@ -21,11 +21,11 @@ class ReservationCreate(BaseModel):
 
 
 class ReservationUpdate(BaseModel):
-    """Corps du PATCH. Seule transition autorisée par le client : l'annulation."""
+    """Corps du PATCH. Transitions autorisées au client : l'annulation et la clôture."""
 
     model_config = ConfigDict(extra="forbid")
 
-    statut: Literal["annulee"]
+    statut: Literal["annulee", "terminee"]
 
 
 class ReservationRead(BaseModel):

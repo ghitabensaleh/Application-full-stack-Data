@@ -109,6 +109,17 @@ class ApiClient:
             "PATCH", f"/reservations/{reservation_id}", token=token, json={"statut": statut}
         )
 
+    def create_avis(
+        self, token: str | None, reservation_id: int, note: str, commentaire: str | None
+    ) -> dict[str, Any]:
+        # La note est transmise telle que saisie : c'est le backend qui la valide (1 à 5).
+        return self._send(
+            "POST",
+            f"/reservations/{reservation_id}/avis",
+            token=token,
+            json={"note": note, "commentaire": commentaire},
+        )
+
 
 # Instance unique : le seul endroit où l'adresse du backend est lue.
 api_client = ApiClient(base_url=os.environ["API_BASE_URL"])
