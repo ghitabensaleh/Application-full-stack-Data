@@ -1,7 +1,7 @@
 from datetime import date
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.reservation import Reservation
 
@@ -20,6 +20,18 @@ class ReservationRepository:
         if item_id is not None:
             stmt = stmt.where(Reservation.item_id == item_id)
         stmt = stmt.order_by(Reservation.date_debut, Reservation.id).offset(skip).limit(limit)
+        return list(self.db.scalars(stmt))
+
+    def lister_emprunts(self, borrower_id: int, *, limit: int) -> list[Reservation]:
+        """Réservations dont l'utilisateur est l'emprunteur, les plus récentes d'abord.
+        Objet et emprunteur chargés en une requête chacun (pas de N+1 à la sérialisation)."""
+        stmt = (
+            select(Reservation)
+            .options(selectinload(Reservation.item), selectinload(Reservation.borrower))
+            .where(Reservation.borrower_id == borrower_id)
+            .order_by(Reservation.date_debut.desc(), Reservation.id.desc())
+            .limit(limit)
+        )
         return list(self.db.scalars(stmt))
 
     def find_chevauchements(self, item_id: int, debut: date, fin: date) -> list[Reservation]:
