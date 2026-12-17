@@ -1,7 +1,7 @@
 # Plan d'implémentation — Historique de mes prêts
 
 **Fiche** : [fiche.md](fiche.md)
-**Statut** : validé
+**Statut** : livré
 
 ## 1. Rappel du périmètre
 
