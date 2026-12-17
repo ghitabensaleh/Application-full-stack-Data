@@ -59,6 +59,8 @@ transaction annulée après chaque test. Détails : [`TESTS.md`](TESTS.md).
 | `POST` | `/auth/register` | 201 | 409 (email pris), 422 |
 | `POST` | `/auth/login` (formulaire OAuth2 : `username` = email) | 200 | 401 |
 | `GET` | `/auth/me` 🔒 | 200 | 401 |
+| `GET` | `/auth/me/emprunts` 🔒 (mes réservations, 50 plus récentes) | 200 | 401 |
+| `GET` | `/auth/me/prets` 🔒 (réservations de mon matériel, 50 plus récentes) | 200 | 401 |
 | `GET` | `/items` (`skip`, `limit`, `q`, `disponible`) | 200 | 422 |
 | `POST` | `/items` 🔒 (propriétaire = utilisateur connecté) | 201 | 401, 422 |
 | `GET` | `/items/{item_id}` (avec `note_moyenne` et `nb_avis`) | 200 | 404, 422 |

@@ -3,10 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 
-from app.api.deps import AuthServiceDep, CurrentUser
+from app.api.deps import AuthServiceDep, CurrentUser, ReservationServiceDep
 from app.core.config import settings
 from app.core.security import create_access_token
+from app.models.reservation import Reservation
 from app.models.user import User
+from app.schemas.reservation import ReservationHistoriqueRead
 from app.schemas.user import TokenRead, UserCreate, UserRead
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -42,3 +44,15 @@ def login(
 @router.get("/me", response_model=UserRead)
 def me(current_user: CurrentUser) -> User:
     return current_user
+
+
+# Historique de l'utilisateur connecté : aucun paramètre ne désigne qui l'on regarde, l'identité
+# vient du jeton. On ne peut donc pas lire l'historique d'un autre.
+@router.get("/me/emprunts", response_model=list[ReservationHistoriqueRead])
+def mes_emprunts(current_user: CurrentUser, service: ReservationServiceDep) -> list[Reservation]:
+    return service.historique_emprunts(current_user.id)
+
+
+@router.get("/me/prets", response_model=list[ReservationHistoriqueRead])
+def mes_prets(current_user: CurrentUser, service: ReservationServiceDep) -> list[Reservation]:
+    return service.historique_prets(current_user.id)

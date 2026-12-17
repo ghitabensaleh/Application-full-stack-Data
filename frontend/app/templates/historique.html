@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Mon historique — GearShare{% endblock %}
+
+{% block content %}
+<h1>Mon historique</h1>
+
+{% set libelles = {"active": "En cours", "annulee": "Annulée", "terminee": "Terminée"} %}
+
+<h2>Mes emprunts</h2>
+{% if emprunts %}
+  <table>
+    <thead>
+      <tr><th>Objet</th><th>Du</th><th>Au</th><th>Statut</th></tr>
+    </thead>
+    <tbody>
+      {% for ligne in emprunts %}
+        <tr>
+          <td><a href="/items/{{ ligne.item.id }}">{{ ligne.item.titre }}</a></td>
+          <td>{{ ligne.date_debut }}</td>
+          <td>{{ ligne.date_fin }}</td>
+          <td>{{ libelles.get(ligne.statut, ligne.statut) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>Vous n'avez aucun emprunt.</p>
+{% endif %}
+
+<h2>Mes prêts</h2>
+{% if prets %}
+  <table>
+    <thead>
+      <tr><th>Objet</th><th>Emprunteur</th><th>Du</th><th>Au</th><th>Statut</th></tr>
+    </thead>
+    <tbody>
+      {% for ligne in prets %}
+        <tr>
+          <td><a href="/items/{{ ligne.item.id }}">{{ ligne.item.titre }}</a></td>
+          <td>{{ ligne.emprunteur.display_name }}</td>
+          <td>{{ ligne.date_debut }}</td>
+          <td>{{ ligne.date_fin }}</td>
+          <td>{{ libelles.get(ligne.statut, ligne.statut) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>Personne n'a encore emprunté votre matériel.</p>
+{% endif %}
+{% endblock %}

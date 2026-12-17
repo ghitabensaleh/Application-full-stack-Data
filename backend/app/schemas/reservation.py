@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.user import OwnerRead
+
 
 class ReservationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -37,3 +39,26 @@ class ReservationRead(BaseModel):
     date_debut: date
     date_fin: date
     statut: Literal["active", "annulee", "terminee"]
+
+
+class ItemResume(BaseModel):
+    """L'objet d'une réservation, réduit à ce que l'historique affiche."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    titre: str
+
+
+class ReservationHistoriqueRead(BaseModel):
+    """Une ligne d'historique : la réservation, son objet et son emprunteur (nom affiché
+    seulement, jamais l'email)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    date_debut: date
+    date_fin: date
+    statut: Literal["active", "annulee", "terminee"]
+    item: ItemResume
+    emprunteur: OwnerRead = Field(validation_alias="borrower")

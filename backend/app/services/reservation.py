@@ -9,6 +9,9 @@ from app.repositories.reservation import ReservationRepository
 
 logger = logging.getLogger(__name__)
 
+# Décision de la fiche historique : les 50 réservations les plus récentes, sans pagination.
+TAILLE_HISTORIQUE = 50
+
 LIBELLES_STATUT = {"active": "active", "annulee": "annulée", "terminee": "terminée"}
 
 
@@ -40,6 +43,14 @@ class ReservationService:
 
     def lister(self, *, item_id: int | None, skip: int, limit: int) -> list[Reservation]:
         return self.reservations.lister(item_id=item_id, skip=skip, limit=limit)
+
+    def historique_emprunts(self, user_id: int) -> list[Reservation]:
+        """user_id est l'utilisateur connecté : il vient du jeton, jamais d'un paramètre."""
+        return self.reservations.lister_emprunts(user_id, limit=TAILLE_HISTORIQUE)
+
+    def historique_prets(self, user_id: int) -> list[Reservation]:
+        """Réservations faites sur le matériel de l'utilisateur connecté (identité du jeton)."""
+        return self.reservations.lister_prets(user_id, limit=TAILLE_HISTORIQUE)
 
     def creer(self, *, item_id: int, borrower_id: int, debut: date, fin: date) -> Reservation:
         """borrower_id est l'utilisateur connecté : il vient du jeton, jamais du corps."""
