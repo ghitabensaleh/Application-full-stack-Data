@@ -96,7 +96,9 @@ Un item expose son propriétaire (`owner` : `id` et `display_name`, jamais l'ema
 | `POST /deconnexion` | Supprime le cookie (bouton de formulaire, jamais un lien) |
 | `GET /items/{item_id}` | Détail ; réservations et formulaire de réservation si connecté |
 | `POST /items/{item_id}/reservations` | Réservation, puis `303` ; erreur `409`/`422` → page réaffichée avec les messages |
-| `POST /reservations/{reservation_id}` | Annulation : le frontend reçoit un `POST` (formulaire HTML) et appelle `PATCH` sur l'API ; `409` → « Cette réservation est déjà annulée. » |
+| `POST /reservations/{reservation_id}` | Annulation (emprunteur) ou clôture (propriétaire) : le frontend reçoit un `POST` (formulaire HTML) et appelle `PATCH` sur l'API ; `403` et `409` → message sur la fiche |
+| `POST /reservations/{reservation_id}/avis` | Avis de l'emprunteur sur un prêt terminé, puis `303` ; `403`/`409`/`422` → fiche réaffichée avec les messages |
+| `GET /historique` | Mon historique : mes emprunts et les prêts de mon matériel (connexion obligatoire) |
 
 Règles respectées dans le frontend :
 
@@ -163,3 +165,7 @@ pull request. Les instructions communes aux agents de code sont dans [`AGENTS.md
 | Feature | Fiche | Plan | Revue |
 |---|---|---|---|
 | Avis sur les prêts terminés | [fiche](docs/features/avis/fiche.md) | [plan](docs/features/avis/plan.md) | [revue](docs/features/avis/revue.md) |
+| Historique de mes prêts | [fiche](docs/features/historique/fiche.md) | [plan](docs/features/historique/plan.md) | [revue](docs/features/historique/revue.md) |
+
+Ce que l'agent a bien ou mal fait, et comment je m'en suis aperçue :
+[`docs/retour-experience.md`](docs/retour-experience.md).
