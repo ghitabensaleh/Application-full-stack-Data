@@ -5,7 +5,7 @@ agent de code qui travaille sur ce dépôt.
 
 ## Stack
 
-Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL 16, pytest, Docker Compose. Frontend :
+Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL 17, pytest, Docker Compose. Frontend :
 FastAPI + Jinja2, sans JavaScript.
 
 ## Arborescence
