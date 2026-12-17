@@ -48,6 +48,10 @@ class ReservationService:
         """user_id est l'utilisateur connecté : il vient du jeton, jamais d'un paramètre."""
         return self.reservations.lister_emprunts(user_id, limit=TAILLE_HISTORIQUE)
 
+    def historique_prets(self, user_id: int) -> list[Reservation]:
+        """Réservations faites sur le matériel de l'utilisateur connecté (identité du jeton)."""
+        return self.reservations.lister_prets(user_id, limit=TAILLE_HISTORIQUE)
+
     def creer(self, *, item_id: int, borrower_id: int, debut: date, fin: date) -> Reservation:
         """borrower_id est l'utilisateur connecté : il vient du jeton, jamais du corps."""
         item = self.items.get(item_id)

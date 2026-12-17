@@ -51,3 +51,8 @@ def me(current_user: CurrentUser) -> User:
 @router.get("/me/emprunts", response_model=list[ReservationHistoriqueRead])
 def mes_emprunts(current_user: CurrentUser, service: ReservationServiceDep) -> list[Reservation]:
     return service.historique_emprunts(current_user.id)
+
+
+@router.get("/me/prets", response_model=list[ReservationHistoriqueRead])
+def mes_prets(current_user: CurrentUser, service: ReservationServiceDep) -> list[Reservation]:
+    return service.historique_prets(current_user.id)

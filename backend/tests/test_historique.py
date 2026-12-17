@@ -88,3 +88,56 @@ def test_l_historique_est_limite_aux_50_plus_recents(
 
     assert len(lignes) == 50
     assert lignes[0]["date_debut"] == str(debut + timedelta(days=51))
+
+
+# --- US-02 : voir les prêts de mon matériel ---------------------------------------------------
+
+
+def test_ac_02_1_je_vois_les_prets_de_mon_materiel(
+    client_alice: TestClient,
+    client_bob: TestClient,
+    client_chloe: TestClient,
+    item_velo: dict[str, Any],
+    bob: Any,
+    chloe: Any,
+) -> None:
+    de_bob = _reserver(client_bob, item_velo["id"], "2030-09-01", "2030-09-03")
+    de_chloe = _reserver(client_chloe, item_velo["id"], "2030-09-10", "2030-09-12")
+
+    response = client_alice.get("/auth/me/prets")
+
+    assert response.status_code == 200
+    lignes = response.json()
+    assert [ligne["id"] for ligne in lignes] == [de_chloe["id"], de_bob["id"]]
+    assert lignes[0]["item"]["titre"] == "Vélo de ville"
+    assert lignes[0]["emprunteur"] == {"id": chloe.id, "display_name": "Chloe"}
+    assert lignes[1]["emprunteur"] == {"id": bob.id, "display_name": "Bob"}
+    assert lignes[1]["statut"] == "active"
+
+
+def test_ac_02_2_je_ne_vois_pas_les_prets_du_materiel_des_autres(
+    client_alice: TestClient, client_bob: TestClient, item_velo: dict[str, Any]
+) -> None:
+    # Bob possède une tente, réservée par Alice : ce prêt est celui de Bob, pas d'Alice.
+    tente = client_bob.post("/items", json={"titre": "Tente", "tarif_jour": 12}).json()
+    _reserver(client_alice, tente["id"], "2030-09-01", "2030-09-03")
+    pret_d_alice = _reserver(client_bob, item_velo["id"], "2030-09-05", "2030-09-07")
+
+    prets_alice = client_alice.get("/auth/me/prets").json()
+
+    assert [ligne["id"] for ligne in prets_alice] == [pret_d_alice["id"]]
+
+
+def test_ac_02_3_prets_refuses_sans_connexion(client: TestClient) -> None:
+    response = client.get("/auth/me/prets")
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_ac_02_4_aucun_pret(client_chloe: TestClient, item_velo: dict[str, Any]) -> None:
+    # Chloé ne possède rien ; le vélo d'Alice existe mais n'est pas à elle.
+    response = client_chloe.get("/auth/me/prets")
+
+    assert response.status_code == 200
+    assert response.json() == []
