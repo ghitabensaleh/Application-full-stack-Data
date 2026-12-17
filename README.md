@@ -5,7 +5,7 @@ application* (ESIEE, 2026).
 
 À ce stade (TP5), trois services sont lancés par un seul `docker compose up` :
 
-- **`db`** : PostgreSQL 16, données dans un volume nommé ;
+- **`db`** : PostgreSQL 17, données dans un volume nommé ;
 - **`backend/`** : l'API REST FastAPI, organisée en couches (routers / services / repositories /
   models / schemas) avec SQLAlchemy 2.0 et des migrations Alembic ;
 - **`frontend/`** : une seconde application FastAPI qui sert des pages HTML (Jinja2) et ne
@@ -41,6 +41,8 @@ Les dossiers `app/` des deux services sont montés dans les conteneurs, et uvico
 `--reload` : chaque sauvegarde est prise en compte sans reconstruire l'image.
 
 Pour repartir d'une base vide : `docker compose down -v && docker compose up --build`.
+C'est aussi obligatoire une fois après le passage de PostgreSQL 16 à 17 : un volume créé par une
+version majeure n'est pas lisible par la suivante.
 
 ## Tests
 
