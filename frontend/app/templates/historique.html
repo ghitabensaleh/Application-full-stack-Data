@@ -5,6 +5,18 @@
 {% block content %}
 <h1>Mon historique</h1>
 
+{% if request.query_params.get("note") == "ok" %}
+  <p class="alerte alerte-succes">Merci, votre note sur l'emprunteur est enregistrée.</p>
+{% endif %}
+{% if erreurs_note %}
+  <div class="alerte alerte-erreur">
+    <p>La note n'a pas été enregistrée :</p>
+    <ul>
+      {% for erreur in erreurs_note %}<li>{{ erreur }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
 {% set libelles = {"active": "En cours", "annulee": "Annulée", "terminee": "Terminée"} %}
 
 <h2>Mes emprunts</h2>
@@ -32,16 +44,41 @@
 {% if prets %}
   <table>
     <thead>
-      <tr><th>Objet</th><th>Emprunteur</th><th>Du</th><th>Au</th><th>Statut</th></tr>
+      <tr><th>Objet</th><th>Emprunteur</th><th>Réputation</th><th>Du</th><th>Au</th><th>Statut</th><th>Ma note</th></tr>
     </thead>
     <tbody>
       {% for ligne in prets %}
         <tr>
           <td><a href="/items/{{ ligne.item.id }}">{{ ligne.item.titre }}</a></td>
           <td>{{ ligne.emprunteur.display_name }}</td>
+          <td>
+            {% if ligne.emprunteur_nb_notes %}
+              {{ ligne.emprunteur_note_moyenne }} / 5 ({{ ligne.emprunteur_nb_notes }} note{{ "s" if ligne.emprunteur_nb_notes > 1 }})
+            {% else %}
+              Pas encore de note
+            {% endif %}
+          </td>
           <td>{{ ligne.date_debut }}</td>
           <td>{{ ligne.date_fin }}</td>
           <td>{{ libelles.get(ligne.statut, ligne.statut) }}</td>
+          <td>
+            {% if ligne.emprunteur_deja_note %}
+              Noté
+            {% elif ligne.statut == "terminee" %}
+              {# Réservé au propriétaire, une seule fois : c'est le backend qui le vérifie. #}
+              <form method="post" action="/reservations/{{ ligne.id }}/note-emprunteur" class="avis">
+                <label for="note-{{ ligne.id }}">Note</label>
+                <select id="note-{{ ligne.id }}" name="note" required>
+                  {% for n in range(5, 0, -1) %}<option value="{{ n }}">{{ n }} / 5</option>{% endfor %}
+                </select>
+                <label for="commentaire-{{ ligne.id }}">Commentaire (optionnel)</label>
+                <textarea id="commentaire-{{ ligne.id }}" name="commentaire" rows="2" maxlength="1000"></textarea>
+                <button type="submit">Noter l'emprunteur</button>
+              </form>
+            {% else %}
+              —
+            {% endif %}
+          </td>
         </tr>
       {% endfor %}
     </tbody>

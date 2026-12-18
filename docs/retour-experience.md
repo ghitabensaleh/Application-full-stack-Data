@@ -14,7 +14,7 @@ joué leur rôle, en lisant ces fichiers.
 
 | Ce que j'ai fait | Exemple concret |
 |---|---|
-| **Choisir quoi construire** | La feature avis (imposée par le TP), puis l'historique de mes prêts, choisi parmi plusieurs propositions. |
+| **Choisir quoi construire** | La feature avis (imposée par le TP), puis deux features à moi : l'historique de mes prêts, et la note du prêteur sur l'emprunteur. |
 | **Trancher les décisions produit** | Pour l'historique : deux routes sous le compte, tous les statuts, les 50 plus récentes, l'emprunteur montré par son seul nom affiché (pas d'email). Ces choix sont dans la fiche. |
 | **Valider avant de coder** | La fiche, puis le plan, validés avant la première ligne de code de chaque feature. |
 | **Fixer le périmètre** | « Ni plus ni moins que le sujet » : rien n'a été ajouté qui n'était pas demandé. |
@@ -42,8 +42,8 @@ L'assistant ne travaillait jamais « librement ». Il avait plusieurs garde-fous
 
 | Vérification | Résultat |
 |---|---|
-| Suite de tests complète (`docker compose exec backend pytest`) | **184 tests au vert** sur `main`, après fusion des trois pull requests |
-| Un test par critère d'acceptation | 23 critères (15 pour les avis, 8 pour l'historique), chacun retrouvé par `grep test_ac_` |
+| Suite de tests complète (`docker compose exec backend pytest`) | **208 tests au vert**, avec les trois features |
+| Un test par critère d'acceptation | 36 critères (15 pour les avis, 8 pour l'historique, 13 pour la note de l'emprunteur), chacun retrouvé par `grep test_ac_` |
 | Tests de mutation (une règle cassée à la fois) | Chaque règle cassée fait passer au moins un test au rouge |
 | Migrations | Aller-retour `upgrade` / `downgrade` testé ; `alembic check` sans écart |
 | N+1 | Requêtes comptées avec `SQL_ECHO` : 22 → 2 sur `GET /items`, 10 → 4 sur l'historique |
@@ -73,14 +73,17 @@ restée dans le code livré. Le détail est dans les revues : [`REVIEW.md`](../R
 | Avis | Deux avis simultanés : 500 au lieu de 409. | Revue. | **Écarté avec une raison** : la base garantit l'intégrité. |
 | Projet | Base en `postgres:16` alors que la stack impose la 17. | **Ma relecture de la stack du cours.** | Passage en 17 (PR #3). `tp-db/` reste en 16, comme le demande le TP3. |
 | Projet | README incomplet (pages des avis et de l'historique). | Relecture finale du dépôt, avant le rendu. | README complété. |
+| Note de l'emprunteur | Un propriétaire pouvait se noter lui-même comme emprunteur (en réservant son propre objet) et gonfler sa réputation. Les 13 tests des critères étaient au vert. | **Revue en contexte vierge** par l'agent relecteur. | Refus dans le service, avec un test ; vérifié par mutation. |
 
 ## 5. Limites, en toute transparence
 
-- **Pas de conversation neuve.** La fiche, le plan, le code et la revue ont été faits dans la
-  même conversation, alors que le TP demande une conversation neuve pour la fiche, le plan et la
-  revue. Pour répondre à la question de l'étape 6 du TP : un relecteur qui a vu le code s'écrire
-  relit ce qu'il croit avoir écrit, avec les mêmes angles morts. J'ai compensé par la checklist
-  et les tests de mutation, mais une revue dans une conversation vierge reste à faire.
+- **Revues des deux premières features dans la même conversation.** Pour les avis et
+  l'historique, la fiche, le plan, le code et la revue ont été faits dans la même conversation,
+  alors que le TP demande une conversation neuve. Pour répondre à la question de l'étape 6 du TP :
+  un relecteur qui a vu le code s'écrire relit ce qu'il croit avoir écrit, avec les mêmes angles
+  morts. Je l'ai vérifié sur la troisième feature : relue dans un contexte vierge, elle a révélé
+  un défaut de sécurité (l'auto-notation) que tous les tests laissaient passer. La fiche et le
+  plan, eux, restent écrits dans la conversation principale.
 - **Pas de reviews croisées.** Je travaille seule : les pull requests n'ont pas été relues par
   une autre personne.
 - **Le N+1 de l'historique est vérifié à la main**, et non par un test.

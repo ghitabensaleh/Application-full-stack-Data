@@ -128,6 +128,17 @@ class ApiClient:
             json={"note": note, "commentaire": commentaire},
         )
 
+    def noter_emprunteur(
+        self, token: str | None, reservation_id: int, note: str, commentaire: str | None
+    ) -> dict[str, Any]:
+        # Même principe que create_avis : la note est validée par le backend, pas ici.
+        return self._send(
+            "POST",
+            f"/reservations/{reservation_id}/note-emprunteur",
+            token=token,
+            json={"note": note, "commentaire": commentaire},
+        )
+
 
 # Instance unique : le seul endroit où l'adresse du backend est lue.
 api_client = ApiClient(base_url=os.environ["API_BASE_URL"])
