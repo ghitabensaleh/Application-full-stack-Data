@@ -42,7 +42,7 @@ L'assistant ne travaillait jamais « librement ». Il avait plusieurs garde-fous
 
 | Vérification | Résultat |
 |---|---|
-| Suite de tests complète (`docker compose exec backend pytest`) | **208 tests au vert**, avec les trois features |
+| Suite de tests complète (`docker compose exec backend pytest`) | **210 tests au vert**, avec les trois features |
 | Un test par critère d'acceptation | 36 critères (15 pour les avis, 8 pour l'historique, 13 pour la note de l'emprunteur), chacun retrouvé par `grep test_ac_` |
 | Tests de mutation (une règle cassée à la fois) | Chaque règle cassée fait passer au moins un test au rouge |
 | Migrations | Aller-retour `upgrade` / `downgrade` testé ; `alembic check` sans écart |
@@ -74,18 +74,25 @@ restée dans le code livré. Le détail est dans les revues : [`REVIEW.md`](../R
 | Projet | Base en `postgres:16` alors que la stack impose la 17. | **Ma relecture de la stack du cours.** | Passage en 17 (PR #3). `tp-db/` reste en 16, comme le demande le TP3. |
 | Projet | README incomplet (pages des avis et de l'historique). | Relecture finale du dépôt, avant le rendu. | README complété. |
 | Note de l'emprunteur | Un propriétaire pouvait se noter lui-même comme emprunteur (en réservant son propre objet) et gonfler sa réputation. Les 13 tests des critères étaient au vert. | **Revue en contexte vierge** par l'agent relecteur. | Refus dans le service, avec un test ; vérifié par mutation. |
+| Avis | Le même trou existait pour l'avis sur un objet : un propriétaire pouvait noter son propre matériel. | **Seconde revue des avis, en contexte vierge.** | Refus dans le service, avec un test (PR dédiée). |
+| Historique | Quatre tests restaient verts quand on cassait leur règle : trier par création au lieu de la date, ou retirer le filtre par utilisateur dans les listes vides. Ma première revue et ses mutations ne l'avaient pas vu. | **Seconde revue de l'historique, en contexte vierge.** | Données de test réordonnées et complétées ; chaque mutation fait maintenant échouer un test. |
+| Revue | En rejouant les tests de mutation, mon script restaurait les fichiers depuis Git : une correction pas encore commitée a été effacée sans bruit. | Un test de mutation qui échouait pour une mauvaise raison, puis `git status`. | Correction réappliquée ; règle : toujours commiter avant de muter. |
 
 ## 5. Limites, en toute transparence
 
-- **Revues des deux premières features dans la même conversation.** Pour les avis et
-  l'historique, la fiche, le plan, le code et la revue ont été faits dans la même conversation,
-  alors que le TP demande une conversation neuve. Pour répondre à la question de l'étape 6 du TP :
-  un relecteur qui a vu le code s'écrire relit ce qu'il croit avoir écrit, avec les mêmes angles
-  morts. Je l'ai vérifié sur la troisième feature : relue dans un contexte vierge, elle a révélé
-  un défaut de sécurité (l'auto-notation) que tous les tests laissaient passer. La fiche et le
-  plan, eux, restent écrits dans la conversation principale.
-- **Pas de reviews croisées.** Je travaille seule : les pull requests n'ont pas été relues par
-  une autre personne.
+- **Des revues en contexte vierge, mais tardives pour deux features.** Les avis et l'historique
+  ont d'abord été relus dans la conversation où le code avait été écrit, puis une seconde fois,
+  après leur fusion, par un agent neuf. Pour répondre à la question de l'étape 6 du TP : un
+  relecteur qui a vu le code s'écrire relit ce qu'il croit avoir écrit, avec les mêmes angles
+  morts. Les trois revues en contexte vierge l'ont confirmé : elles ont trouvé deux trous
+  d'auto-notation et quatre tests qui ne protégeaient rien, que les premières revues avaient
+  laissés passer. Les fiches et les plans, eux, ont été écrits dans la conversation principale.
+- **Des pull requests sans approbation.** GitHub interdit d'approuver sa propre pull request, et
+  je travaille seule : les revues sont publiées en commentaire sur chaque pull request. Pour les
+  trois premières, ces commentaires sont postérieurs à la fusion.
+- **Un commit direct sur `main`.** Le premier commit du retour d'expérience n'est pas passé par
+  une pull request. Je ne l'ai pas retiré, car il faudrait réécrire l'historique de `main` ; tout
+  ce qui a suivi est passé par une pull request.
 - **Le N+1 de l'historique est vérifié à la main**, et non par un test.
 
 ## 6. Ce que je retiens
