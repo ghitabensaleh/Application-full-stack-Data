@@ -1,5 +1,5 @@
 from app.core.exceptions import AccesRefuse, ConflitMetier, RessourceIntrouvable
-from app.models.avis import Avis
+from app.models.avis import CIBLE_OBJET, Avis
 from app.repositories.avis import AvisRepository
 from app.repositories.reservation import ReservationRepository
 
@@ -23,8 +23,13 @@ class AvisService:
         if reservation.statut != "terminee":
             raise ConflitMetier("Le prêt n'est pas terminé : impossible de laisser un avis")
         # Vérifié ici pour un message clair ; la contrainte UNIQUE de la base reste le rempart.
-        if self.avis.get_par_reservation(reservation_id) is not None:
+        if self.avis.get_par_reservation(reservation_id, CIBLE_OBJET) is not None:
             raise ConflitMetier("Un avis a déjà été laissé sur ce prêt")
         return self.avis.add(
-            Avis(reservation_id=reservation_id, note=note, commentaire=commentaire)
+            Avis(
+                reservation_id=reservation_id,
+                cible=CIBLE_OBJET,
+                note=note,
+                commentaire=commentaire,
+            )
         )

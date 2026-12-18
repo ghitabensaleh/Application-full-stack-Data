@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,6 +17,7 @@ class AvisRead(BaseModel):
 
     id: int
     reservation_id: int
+    cible: Literal["objet", "emprunteur"]
     note: int
     commentaire: str | None
     created_at: datetime

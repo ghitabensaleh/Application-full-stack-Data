@@ -223,14 +223,30 @@ def test_la_reputation_ne_compte_que_les_avis_de_cet_item(
 # --- Contraintes de la table avis (garanties par la base, même si le service est contourné) ---
 
 
-def test_la_base_refuse_deux_avis_sur_la_meme_reservation(
+def test_la_base_refuse_deux_avis_de_meme_cible_sur_la_meme_reservation(
     db: Session, pret_termine: dict[str, Any]
 ) -> None:
-    db.add(Avis(reservation_id=pret_termine["id"], note=5))
+    db.add(Avis(reservation_id=pret_termine["id"], cible="objet", note=5))
     db.flush()
-    db.add(Avis(reservation_id=pret_termine["id"], note=1))
+    db.add(Avis(reservation_id=pret_termine["id"], cible="objet", note=1))
 
-    with pytest.raises(IntegrityError, match="avis_reservation_id_unique"):
+    with pytest.raises(IntegrityError, match="avis_reservation_cible_unique"):
+        db.flush()
+
+
+def test_la_base_accepte_un_avis_de_chaque_cible_sur_la_meme_reservation(
+    db: Session, pret_termine: dict[str, Any]
+) -> None:
+    db.add(Avis(reservation_id=pret_termine["id"], cible="objet", note=5))
+    db.add(Avis(reservation_id=pret_termine["id"], cible="emprunteur", note=2))
+
+    db.flush()  # aucune erreur : l'unicité porte sur le couple (réservation, cible)
+
+
+def test_la_base_refuse_une_cible_inconnue(db: Session, pret_termine: dict[str, Any]) -> None:
+    db.add(Avis(reservation_id=pret_termine["id"], cible="proprietaire", note=3))
+
+    with pytest.raises(IntegrityError, match="avis_cible_valide"):
         db.flush()
 
 
@@ -238,7 +254,7 @@ def test_la_base_refuse_deux_avis_sur_la_meme_reservation(
 def test_la_base_refuse_une_note_hors_bornes(
     db: Session, pret_termine: dict[str, Any], note: int
 ) -> None:
-    db.add(Avis(reservation_id=pret_termine["id"], note=note))
+    db.add(Avis(reservation_id=pret_termine["id"], cible="objet", note=note))
 
     with pytest.raises(IntegrityError, match="avis_note_bornee"):
         db.flush()
