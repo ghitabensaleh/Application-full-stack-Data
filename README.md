@@ -62,7 +62,7 @@ transaction annulée après chaque test. Détails : [`TESTS.md`](TESTS.md).
 | `POST` | `/auth/login` (formulaire OAuth2 : `username` = email) | 200 | 401 |
 | `GET` | `/auth/me` 🔒 | 200 | 401 |
 | `GET` | `/auth/me/emprunts` 🔒 (mes réservations, 50 plus récentes) | 200 | 401 |
-| `GET` | `/auth/me/prets` 🔒 (réservations de mon matériel, 50 plus récentes) | 200 | 401 |
+| `GET` | `/auth/me/prets` 🔒 (réservations de mon matériel, 50 plus récentes, avec la réputation de chaque emprunteur) | 200 | 401 |
 | `GET` | `/items` (`skip`, `limit`, `q`, `disponible`) | 200 | 422 |
 | `POST` | `/items` 🔒 (propriétaire = utilisateur connecté) | 201 | 401, 422 |
 | `GET` | `/items/{item_id}` (avec `note_moyenne` et `nb_avis`) | 200 | 404, 422 |
@@ -74,6 +74,7 @@ transaction annulée après chaque test. Détails : [`TESTS.md`](TESTS.md).
 | `GET` | `/reservations/{reservation_id}` 🔒 | 200 | 401, 404, 422 |
 | `PATCH` | `/reservations/{reservation_id}` 🔒 avec `{"statut": "annulee"}` (emprunteur ou propriétaire) ou `{"statut": "terminee"}` (clôture du prêt, propriétaire du matériel) | 200 | 401, 403, 404, 409 (pas active), 422 |
 | `POST` | `/reservations/{reservation_id}/avis` 🔒 emprunteur d'un prêt terminé, note 1 à 5 | 201 | 401, 403, 404, 409 (pas terminé, avis déjà laissé), 422 |
+| `POST` | `/reservations/{reservation_id}/note-emprunteur` 🔒 propriétaire de l'objet, prêt terminé, note 1 à 5 | 201 | 401, 403, 404, 409 (pas terminé, déjà noté, se noter soi-même), 422 |
 
 🔒 : jeton `Authorization: Bearer <jwt>` obligatoire ; sans jeton valide, `401` avec
 `WWW-Authenticate: Bearer`, quelle que soit la cause. La propriété est vérifiée dans les services
@@ -98,7 +99,8 @@ Un item expose son propriétaire (`owner` : `id` et `display_name`, jamais l'ema
 | `POST /items/{item_id}/reservations` | Réservation, puis `303` ; erreur `409`/`422` → page réaffichée avec les messages |
 | `POST /reservations/{reservation_id}` | Annulation (emprunteur) ou clôture (propriétaire) : le frontend reçoit un `POST` (formulaire HTML) et appelle `PATCH` sur l'API ; `403` et `409` → message sur la fiche |
 | `POST /reservations/{reservation_id}/avis` | Avis de l'emprunteur sur un prêt terminé, puis `303` ; `403`/`409`/`422` → fiche réaffichée avec les messages |
-| `GET /historique` | Mon historique : mes emprunts et les prêts de mon matériel (connexion obligatoire) |
+| `GET /historique` | Mon historique : mes emprunts et les prêts de mon matériel, avec la réputation de chaque emprunteur (connexion obligatoire) |
+| `POST /reservations/{reservation_id}/note-emprunteur` | Note du prêteur sur l'emprunteur d'un prêt terminé, puis `303` vers l'historique ; `403`/`409`/`422` → historique réaffiché avec les messages |
 
 Règles respectées dans le frontend :
 
@@ -166,6 +168,7 @@ pull request. Les instructions communes aux agents de code sont dans [`AGENTS.md
 |---|---|---|---|
 | Avis sur les prêts terminés | [fiche](docs/features/avis/fiche.md) | [plan](docs/features/avis/plan.md) | [revue](docs/features/avis/revue.md) |
 | Historique de mes prêts | [fiche](docs/features/historique/fiche.md) | [plan](docs/features/historique/plan.md) | [revue](docs/features/historique/revue.md) |
+| Le prêteur note l'emprunteur | [fiche](docs/features/note-emprunteur/fiche.md) | [plan](docs/features/note-emprunteur/plan.md) | [revue](docs/features/note-emprunteur/revue.md) |
 
 Ce que l'agent a bien ou mal fait, et comment je m'en suis aperçue :
 [`docs/retour-experience.md`](docs/retour-experience.md).
