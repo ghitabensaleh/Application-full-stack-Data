@@ -94,3 +94,28 @@ def create_avis(
         note=payload.note,
         commentaire=payload.commentaire,
     )
+
+
+@router.post(
+    "/{reservation_id}/note-emprunteur",
+    response_model=AvisRead,
+    status_code=201,
+    responses={
+        403: {"description": "Seul le propriétaire du matériel peut noter l'emprunteur"},
+        **RESPONSE_404,
+        409: {"description": "Prêt pas terminé, ou emprunteur déjà noté"},
+    },
+)
+def noter_emprunteur(
+    payload: AvisCreate,
+    current_user: CurrentUser,
+    service: AvisServiceDep,
+    reservation_id: int = Path(ge=1),
+) -> Avis:
+    # L'auteur vient du jeton, jamais du corps.
+    return service.noter_emprunteur(
+        reservation_id=reservation_id,
+        auteur_id=current_user.id,
+        note=payload.note,
+        commentaire=payload.commentaire,
+    )

@@ -1,5 +1,5 @@
 from app.core.exceptions import AccesRefuse, ConflitMetier, RessourceIntrouvable
-from app.models.avis import CIBLE_OBJET, Avis
+from app.models.avis import CIBLE_EMPRUNTEUR, CIBLE_OBJET, Avis
 from app.repositories.avis import AvisRepository
 from app.repositories.reservation import ReservationRepository
 
@@ -29,6 +29,30 @@ class AvisService:
             Avis(
                 reservation_id=reservation_id,
                 cible=CIBLE_OBJET,
+                note=note,
+                commentaire=commentaire,
+            )
+        )
+
+    def noter_emprunteur(
+        self, *, reservation_id: int, auteur_id: int, note: int, commentaire: str | None
+    ) -> Avis:
+        """Le propriétaire de l'objet note l'emprunteur d'un prêt terminé : l'autorisation
+        inverse de creer(). auteur_id vient du jeton, jamais du corps."""
+        reservation = self.reservations.get(reservation_id)
+        if reservation is None:
+            raise RessourceIntrouvable(f"Réservation {reservation_id} introuvable")
+        if auteur_id != reservation.item.owner_id:
+            raise AccesRefuse("Seul le propriétaire du matériel peut noter l'emprunteur")
+        if reservation.statut != "terminee":
+            raise ConflitMetier("Le prêt n'est pas terminé : impossible de noter l'emprunteur")
+        # Vérifié ici pour un message clair ; la contrainte UNIQUE de la base reste le rempart.
+        if self.avis.get_par_reservation(reservation_id, CIBLE_EMPRUNTEUR) is not None:
+            raise ConflitMetier("L'emprunteur de ce prêt a déjà été noté")
+        return self.avis.add(
+            Avis(
+                reservation_id=reservation_id,
+                cible=CIBLE_EMPRUNTEUR,
                 note=note,
                 commentaire=commentaire,
             )
