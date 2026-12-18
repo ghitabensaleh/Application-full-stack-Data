@@ -100,6 +100,9 @@ def test_ac_02_1_l_emprunteur_laisse_un_avis_sur_un_pret_termine(
     assert avis["reservation_id"] == pret_termine["id"]
     assert avis["note"] == 4
     assert avis["commentaire"] == commentaire
+    # L'avis est bien enregistré : il compte dans la réputation de l'annonce.
+    annonce = client_bob.get(f"/items/{pret_termine['item_id']}").json()
+    assert (annonce["note_moyenne"], annonce["nb_avis"]) == (4.0, 1)
 
 
 def test_ac_02_2_avis_refuse_sans_connexion(
@@ -115,6 +118,9 @@ def test_ac_02_3_avis_refuse_si_pas_l_emprunteur(
     client: TestClient = request.getfixturevalue(qui)
 
     assert _avis(client, pret_termine["id"], note=5).status_code == 403
+    # Rien n'a été écrit.
+    annonce = client.get(f"/items/{pret_termine['item_id']}").json()
+    assert annonce["nb_avis"] == 0
 
 
 @pytest.mark.parametrize("statut", ["active", "annulee"])
@@ -258,3 +264,40 @@ def test_la_base_refuse_une_note_hors_bornes(
 
     with pytest.raises(IntegrityError, match="avis_note_bornee"):
         db.flush()
+
+
+# --- Tests ajoutés après la revue en contexte vierge ------------------------------------------
+
+
+def test_le_proprietaire_ne_peut_pas_noter_son_propre_materiel(
+    client_alice: TestClient, item_velo: dict[str, Any]
+) -> None:
+    # Alice réserve son propre vélo, clôture le prêt et tente de le noter.
+    sienne = client_alice.post(
+        "/reservations",
+        json={"item_id": item_velo["id"], "date_debut": "2030-11-01", "date_fin": "2030-11-02"},
+    ).json()
+    assert _cloturer(client_alice, sienne["id"]).status_code == 200
+
+    response = _avis(client_alice, sienne["id"], note=5)
+
+    assert response.status_code == 409
+    annonce = client_alice.get(f"/items/{item_velo['id']}").json()
+    assert annonce["nb_avis"] == 0
+
+
+def test_la_note_d_une_annonce_est_arrondie_a_une_decimale(
+    client_alice: TestClient,
+    client_bob: TestClient,
+    client_chloe: TestClient,
+    item_velo: dict[str, Any],
+) -> None:
+    # Notes 4, 4 et 5 : moyenne 4.333… affichée 4.3.
+    _pret_termine_avec_avis(client_alice, client_bob, item_velo["id"], "2030-09-01", "2030-09-03", 4)
+    _pret_termine_avec_avis(client_alice, client_chloe, item_velo["id"], "2030-09-10", "2030-09-12", 4)
+    _pret_termine_avec_avis(client_alice, client_bob, item_velo["id"], "2030-09-20", "2030-09-22", 5)
+
+    annonce = client_bob.get(f"/items/{item_velo['id']}").json()
+
+    assert (annonce["note_moyenne"], annonce["nb_avis"]) == (4.3, 3)
+

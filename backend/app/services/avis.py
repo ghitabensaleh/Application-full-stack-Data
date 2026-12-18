@@ -20,6 +20,10 @@ class AvisService:
             raise RessourceIntrouvable(f"Réservation {reservation_id} introuvable")
         if auteur_id != reservation.borrower_id:
             raise AccesRefuse("Seul l'emprunteur peut laisser un avis sur ce prêt")
+        # Rien n'empêche de réserver son propre objet : sans ce contrôle, un propriétaire
+        # pourrait noter son propre matériel et gonfler la réputation de son annonce.
+        if auteur_id == reservation.item.owner_id:
+            raise ConflitMetier("Vous ne pouvez pas noter votre propre matériel")
         if reservation.statut != "terminee":
             raise ConflitMetier("Le prêt n'est pas terminé : impossible de laisser un avis")
         # Vérifié ici pour un message clair ; la contrainte UNIQUE de la base reste le rempart.

@@ -24,8 +24,9 @@ def test_ac_01_1_je_vois_mes_emprunts_les_plus_recents_d_abord(
     client_alice: TestClient, client_bob: TestClient, item_velo: dict[str, Any]
 ) -> None:
     perceuse = client_alice.post("/items", json={"titre": "Perceuse", "tarif_jour": 5}).json()
-    ancienne = _reserver(client_bob, item_velo["id"], "2030-09-01", "2030-09-03")
+    # La plus récente est créée EN PREMIER : l'ordre attendu suit les dates, pas la création.
     recente = _reserver(client_bob, perceuse["id"], "2030-10-01", "2030-10-03")
+    ancienne = _reserver(client_bob, item_velo["id"], "2030-09-01", "2030-09-03")
     client_bob.patch(f"/reservations/{ancienne['id']}", json={"statut": "annulee"})
 
     response = client_bob.get("/auth/me/emprunts")
@@ -56,7 +57,12 @@ def test_ac_01_3_emprunts_refuses_sans_connexion(client: TestClient) -> None:
     assert response.headers["WWW-Authenticate"] == "Bearer"
 
 
-def test_ac_01_4_aucun_emprunt(client_chloe: TestClient) -> None:
+def test_ac_01_4_aucun_emprunt(
+    client_bob: TestClient, client_chloe: TestClient, item_velo: dict[str, Any]
+) -> None:
+    # Des réservations existent, mais aucune n'est à Chloé.
+    _reserver(client_bob, item_velo["id"], "2030-09-01", "2030-09-03")
+
     response = client_chloe.get("/auth/me/emprunts")
 
     assert response.status_code == 200
@@ -80,7 +86,8 @@ def test_l_historique_est_limite_aux_50_plus_recents(
     from datetime import date, timedelta
 
     debut = date(2030, 1, 1)
-    for i in range(52):
+    # Créées de la plus récente à la plus ancienne : l'ordre attendu suit les dates.
+    for i in reversed(range(52)):
         _reserver(client_bob, item_velo["id"],
                   str(debut + timedelta(days=i)), str(debut + timedelta(days=i + 1)))
 
@@ -101,8 +108,9 @@ def test_ac_02_1_je_vois_les_prets_de_mon_materiel(
     bob: Any,
     chloe: Any,
 ) -> None:
-    de_bob = _reserver(client_bob, item_velo["id"], "2030-09-01", "2030-09-03")
+    # La plus récente (Chloé) est créée en premier : l'ordre attendu suit les dates.
     de_chloe = _reserver(client_chloe, item_velo["id"], "2030-09-10", "2030-09-12")
+    de_bob = _reserver(client_bob, item_velo["id"], "2030-09-01", "2030-09-03")
 
     response = client_alice.get("/auth/me/prets")
 
@@ -135,8 +143,13 @@ def test_ac_02_3_prets_refuses_sans_connexion(client: TestClient) -> None:
     assert response.headers["WWW-Authenticate"] == "Bearer"
 
 
-def test_ac_02_4_aucun_pret(client_chloe: TestClient, item_velo: dict[str, Any]) -> None:
-    # Chloé ne possède rien ; le vélo d'Alice existe mais n'est pas à elle.
+def test_ac_02_4_aucun_pret(
+    client_bob: TestClient, client_chloe: TestClient, item_velo: dict[str, Any]
+) -> None:
+    # Chloé ne possède rien ; le vélo d'Alice est réservé par Bob et par Chloé elle-même.
+    _reserver(client_bob, item_velo["id"], "2030-09-01", "2030-09-03")
+    _reserver(client_chloe, item_velo["id"], "2030-09-10", "2030-09-12")
+
     response = client_chloe.get("/auth/me/prets")
 
     assert response.status_code == 200
