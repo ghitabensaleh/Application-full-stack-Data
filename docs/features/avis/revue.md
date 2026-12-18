@@ -54,3 +54,24 @@ Une règle cassée à la fois, `tests/test_avis.py` relancé, puis le code resta
   - L'avis de Bob s'affiche « 4.0 / 5 (1 avis) », y compris déconnecté.
   - Un second avis et une note de 9 sont refusés avec un message ; clôturer une réservation déjà
     terminée aussi.
+
+## Seconde revue, en contexte vierge (18 décembre)
+
+La revue ci-dessus a été faite dans la conversation où le code avait été écrit. La feature a été
+relue une seconde fois après sa fusion, par un agent neuf : il n'avait que les consignes du
+relecteur, `AGENTS.md`, la fiche, le plan et le diff de la branche, et ne connaissait pas la
+revue précédente. Les corrections passent par une pull request dédiée.
+
+| Défaut relevé | Gravité | Décision |
+|---|---|---|
+| **Un propriétaire peut noter son propre matériel** : il réserve son objet, clôture le prêt et se laisse 5/5, ce qui gonfle la note de l'annonce. La première revue ne l'avait pas vu. | À corriger | **Corrigé** : `AvisService.creer` refuse (409) ; test `test_le_proprietaire_ne_peut_pas_noter_son_propre_materiel`. |
+| L'arrondi de la note d'une annonce n'était pas testé (4.5 et 3.0 sont exacts). | Mineur | **Corrigé** : notes 4, 4, 5 → 4.3. |
+| AC-02.1 et AC-02.3 ne relisaient pas l'état après l'appel. | Mineur | **Corrigé** : relecture de la réputation de l'annonce (1 avis, ou 0 après un refus). |
+| La note accepte `true` (lue comme 1) ou `4.0`. | Mineur | **Écarté** : le formulaire envoie la note en texte, qu'un type strict refuserait ; la valeur reste un entier de 1 à 5. |
+| Deux avis simultanés : 500 au lieu de 409. | Mineur | **Écarté**, déjà relevé ci-dessus. |
+| Le router `items` assemble l'annonce et sa réputation. | Mineur | **Écarté** : les services renvoient des modèles, pas des schémas ; aucune règle métier dans le router. |
+| Les boutons « Clôturer » et « Laisser un avis » sont visibles de tous. | Mineur | **Écarté** : le backend refuse (403/409) avec un message ; masquer les boutons demanderait au frontend de connaître l'identité, hors du périmètre de la fiche. |
+| Fichiers hors du plan non signalés (README, trois fichiers de tests, et les commits d'outillage du TP sur la même branche). | Mineur | **Reconnu** : les tests sont signalés plus haut, pas le README ni l'outillage. Les features suivantes ont eu chacune leur branche propre. |
+
+Tests de mutation sur les ajouts : retirer le contrôle « propre matériel » ou l'arrondi fait
+passer au rouge le test correspondant.

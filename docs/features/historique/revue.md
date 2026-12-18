@@ -57,3 +57,26 @@ différents) :
   - Alice voit « Vous n'avez aucun emprunt » et ses deux prêts, avec le nom « Bob ».
   - Le lien « Mon historique » n'apparaît que connecté ; déconnecté, `/historique` renvoie à la
     connexion, puis revient sur l'historique.
+
+## Seconde revue, en contexte vierge (18 décembre)
+
+La revue ci-dessus a été faite dans la conversation où le code avait été écrit. La feature a été
+relue une seconde fois après sa fusion, par un agent neuf qui ne connaissait que les consignes du
+relecteur, `AGENTS.md`, la fiche, le plan et le diff. Il a trouvé ce que la première revue avait
+manqué : **quatre tests restaient verts quand on cassait la règle qu'ils protègent.**
+
+| Défaut relevé | Gravité | Décision |
+|---|---|---|
+| AC-01.1, AC-02.1 et le test de la limite : la réservation la plus récente était aussi la dernière créée. Trier par ordre de création au lieu de la date ne faisait échouer aucun test (la mutation de la première revue, « ordre inversé », ne testait pas ce cas). | À corriger | **Corrigé** : les données sont créées de la plus récente à la plus ancienne. |
+| AC-01.4 et AC-02.4 : la base ne contenait aucune réservation, donc retirer le filtre par utilisateur ne changeait rien. | À corriger | **Corrigé** : des réservations d'autres utilisateurs existent pendant ces tests. |
+| Le N+1 n'est garanti par aucun test. | Mineur | **Écarté**, déjà relevé ci-dessus. |
+| Le README a été modifié sans être listé dans le plan. | Mineur | **Reconnu** : c'était signalé dans la checklist ci-dessus, pas dans le plan. |
+| Sur `main`, la route « mes prêts » assemble désormais la réputation de l'emprunteur. | Mineur | **Écarté** : voir la revue de la note de l'emprunteur. |
+
+Tests de mutation, avant et après la correction :
+
+| Mutation | Avant | Après |
+|---|---|---|
+| Tri par création au lieu de la date | **aucun test rouge** | `test_ac_01_1`, `test_ac_02_1`, test de la limite |
+| Filtre retiré de « mes emprunts » | `test_ac_01_2` | `test_ac_01_2`, `test_ac_01_4` |
+| Filtre retiré de « mes prêts » | `test_ac_02_2` | `test_ac_02_2`, `test_ac_02_4` |
