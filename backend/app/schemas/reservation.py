@@ -62,3 +62,12 @@ class ReservationHistoriqueRead(BaseModel):
     statut: Literal["active", "annulee", "terminee"]
     item: ItemResume
     emprunteur: OwnerRead = Field(validation_alias="borrower")
+
+
+class PretRead(ReservationHistoriqueRead):
+    """Une ligne de « mes prêts » : la réservation, et la réputation de son emprunteur.
+    Les trois champs ajoutés sont calculés à la lecture et renseignés par la route."""
+
+    emprunteur_note_moyenne: float | None = None  # une décimale ; None tant qu'il n'est pas noté
+    emprunteur_nb_notes: int = 0
+    emprunteur_deja_note: bool = False  # ce prêt-ci a-t-il déjà été noté par le prêteur ?

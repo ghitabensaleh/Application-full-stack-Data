@@ -139,3 +139,58 @@ def test_ac_02_4_notes_d_objet_et_d_emprunteur_ne_se_melangent_pas(
 
     # La note de Bob comme emprunteur (1) ne compte pas dans la note du vélo.
     assert (annonce["note_moyenne"], annonce["nb_avis"]) == (5.0, 1)
+
+
+def _ligne(client: TestClient, reservation_id: int) -> dict[str, Any]:
+    """La ligne de « mes prêts » de ce client pour cette réservation."""
+    response = client.get("/auth/me/prets")
+    assert response.status_code == 200
+    return next(ligne for ligne in response.json() if ligne["id"] == reservation_id)
+
+
+def test_ac_02_1_je_vois_la_reputation_de_l_emprunteur(
+    client_alice: TestClient,
+    client_bob: TestClient,
+    client_chloe: TestClient,
+    pret_termine: dict[str, Any],
+) -> None:
+    # Bob est noté 4 par Alice (sur le vélo) et 1 par Chloé (sur sa perceuse).
+    assert _noter(client_alice, pret_termine["id"], note=4).status_code == 201
+    perceuse = client_chloe.post("/items", json={"titre": "Perceuse", "tarif_jour": 5}).json()
+    chez_chloe = client_bob.post(
+        "/reservations",
+        json={"item_id": perceuse["id"], "date_debut": "2030-10-01", "date_fin": "2030-10-02"},
+    ).json()
+    _cloturer(client_chloe, chez_chloe["id"])
+    assert _noter(client_chloe, chez_chloe["id"], note=1).status_code == 201
+
+    ligne = _ligne(client_alice, pret_termine["id"])
+
+    # Toutes les notes reçues comme emprunteur, de tous les prêteurs : (4 + 1) / 2.
+    assert ligne["emprunteur"]["display_name"] == "Bob"
+    assert (ligne["emprunteur_note_moyenne"], ligne["emprunteur_nb_notes"]) == (2.5, 2)
+
+
+def test_ac_02_2_emprunteur_sans_note(
+    client_alice: TestClient, client_bob: TestClient, pret_termine: dict[str, Any]
+) -> None:
+    # Un avis de Bob sur l'objet n'est pas une note de Bob comme emprunteur.
+    client_bob.post(f"/reservations/{pret_termine['id']}/avis", json={"note": 5})
+
+    ligne = _ligne(client_alice, pret_termine["id"])
+
+    assert (ligne["emprunteur_note_moyenne"], ligne["emprunteur_nb_notes"]) == (None, 0)
+
+
+def test_ac_02_3_je_vois_si_le_pret_est_deja_note(
+    client_alice: TestClient, pret_termine: dict[str, Any]
+) -> None:
+    assert _ligne(client_alice, pret_termine["id"])["emprunteur_deja_note"] is False
+
+    assert _noter(client_alice, pret_termine["id"], note=3).status_code == 201
+
+    assert _ligne(client_alice, pret_termine["id"])["emprunteur_deja_note"] is True
+
+
+def test_ac_02_5_prets_refuses_sans_connexion(client: TestClient) -> None:
+    assert client.get("/auth/me/prets").status_code == 401

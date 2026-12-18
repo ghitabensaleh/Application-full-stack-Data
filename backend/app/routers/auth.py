@@ -3,12 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 
-from app.api.deps import AuthServiceDep, CurrentUser, ReservationServiceDep
+from app.api.deps import AuthServiceDep, AvisServiceDep, CurrentUser, ReservationServiceDep
 from app.core.config import settings
 from app.core.security import create_access_token
 from app.models.reservation import Reservation
 from app.models.user import User
-from app.schemas.reservation import ReservationHistoriqueRead
+from app.schemas.reservation import PretRead, ReservationHistoriqueRead
 from app.schemas.user import TokenRead, UserCreate, UserRead
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -53,6 +53,25 @@ def mes_emprunts(current_user: CurrentUser, service: ReservationServiceDep) -> l
     return service.historique_emprunts(current_user.id)
 
 
-@router.get("/me/prets", response_model=list[ReservationHistoriqueRead])
-def mes_prets(current_user: CurrentUser, service: ReservationServiceDep) -> list[Reservation]:
-    return service.historique_prets(current_user.id)
+# Chaque prêt porte la réputation de son emprunteur : visible du seul prêteur, dans ses prêts.
+@router.get("/me/prets", response_model=list[PretRead])
+def mes_prets(
+    current_user: CurrentUser, service: ReservationServiceDep, avis: AvisServiceDep
+) -> list[PretRead]:
+    prets = service.historique_prets(current_user.id)
+    # Deux requêtes pour toute la liste, quel que soit le nombre de prêts.
+    reputations = avis.reputations_emprunteurs({pret.borrower_id for pret in prets})
+    deja_notes = avis.prets_deja_notes([pret.id for pret in prets])
+    lignes = []
+    for pret in prets:
+        moyenne, nombre = reputations.get(pret.borrower_id, (None, 0))
+        lignes.append(
+            PretRead.model_validate(pret).model_copy(
+                update={
+                    "emprunteur_note_moyenne": moyenne,
+                    "emprunteur_nb_notes": nombre,
+                    "emprunteur_deja_note": pret.id in deja_notes,
+                }
+            )
+        )
+    return lignes

@@ -57,3 +57,16 @@ class AvisService:
                 commentaire=commentaire,
             )
         )
+
+    def reputations_emprunteurs(self, borrower_ids: set[int]) -> dict[int, tuple[float, int]]:
+        """Réputation d'emprunteur (moyenne arrondie à une décimale, nombre de notes) par
+        utilisateur ; absent du résultat = jamais noté."""
+        reputations = self.avis.reputations_emprunteurs(borrower_ids)
+        return {
+            user_id: (round(moyenne, 1), nombre)
+            for user_id, (moyenne, nombre) in reputations.items()
+        }
+
+    def prets_deja_notes(self, reservation_ids: list[int]) -> set[int]:
+        """Réservations dont le prêteur a déjà noté l'emprunteur."""
+        return self.avis.reservations_notees(reservation_ids, CIBLE_EMPRUNTEUR)
