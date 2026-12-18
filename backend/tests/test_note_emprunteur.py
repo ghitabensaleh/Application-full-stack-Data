@@ -194,3 +194,54 @@ def test_ac_02_3_je_vois_si_le_pret_est_deja_note(
 
 def test_ac_02_5_prets_refuses_sans_connexion(client: TestClient) -> None:
     assert client.get("/auth/me/prets").status_code == 401
+
+
+# --- Tests ajoutés après la revue -------------------------------------------------------------
+
+
+def test_le_proprietaire_ne_peut_pas_se_noter_lui_meme(
+    client_alice: TestClient, item_velo: dict[str, Any]
+) -> None:
+    # Alice réserve son propre vélo, clôture le prêt et tente de se noter.
+    sienne = client_alice.post(
+        "/reservations",
+        json={"item_id": item_velo["id"], "date_debut": "2030-11-01", "date_fin": "2030-11-02"},
+    ).json()
+    _cloturer(client_alice, sienne["id"])
+
+    response = _noter(client_alice, sienne["id"], note=5)
+
+    assert response.status_code == 409
+    assert "vous-même" in response.json()["detail"]
+
+
+def test_la_reputation_est_arrondie_a_une_decimale(
+    client_alice: TestClient, client_bob: TestClient, item_velo: dict[str, Any]
+) -> None:
+    # Trois prêts du vélo à Bob, notés 4, 4 et 5 : moyenne 4.333… affichée 4.3.
+    for jour, note in ((1, 4), (5, 4), (9, 5)):
+        pret = client_bob.post(
+            "/reservations",
+            json={
+                "item_id": item_velo["id"],
+                "date_debut": f"2030-12-{jour:02d}",
+                "date_fin": f"2030-12-{jour + 1:02d}",
+            },
+        ).json()
+        _cloturer(client_alice, pret["id"])
+        assert _noter(client_alice, pret["id"], note=note).status_code == 201
+
+    ligne = client_alice.get("/auth/me/prets").json()[0]
+
+    assert (ligne["emprunteur_note_moyenne"], ligne["emprunteur_nb_notes"]) == (4.3, 3)
+
+
+def test_l_emprunteur_ne_voit_pas_sa_reputation_dans_ses_emprunts(
+    client_alice: TestClient, client_bob: TestClient, pret_termine: dict[str, Any]
+) -> None:
+    assert _noter(client_alice, pret_termine["id"], note=2).status_code == 201
+
+    emprunt = client_bob.get("/auth/me/emprunts").json()[0]
+
+    assert not [champ for champ in emprunt if champ.startswith("emprunteur_")]
+
