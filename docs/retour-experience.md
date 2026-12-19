@@ -100,6 +100,9 @@ restée dans le code livré. Le détail est dans les revues : [`REVIEW.md`](../R
   une pull request. Je ne l'ai pas retiré, car il faudrait réécrire l'historique de `main` ; tout
   ce qui a suivi est passé par une pull request.
 - **Le N+1 de l'historique est vérifié à la main**, et non par un test.
+- **Des commits groupés.** J'ai beaucoup travaillé en local. Je développais et vérifiais chaque
+  étape, puis je commitais mon avancée en la découpant en un commit par étape du plan, pour que
+  l'historique reste lisible. C'est pour ça que plusieurs commits ont parfois la même heure.
 
 ## 6. Ce que je retiens
 

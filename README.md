@@ -3,7 +3,14 @@
 Plateforme de prêt de matériel entre étudiants, réalisée dans le cadre du cours *Fullstack data
 application* (ESIEE, 2026).
 
-À ce stade (TP5), trois services sont lancés par un seul `docker compose up` :
+Le socle a été construit TP après TP (TP1 à TP5, chacun marqué par un tag Git). Trois features
+s'y ajoutent, chacune avec sa fiche, son plan, sa revue et ses traces (voir [Features](#features)) :
+
+- **avis sur les prêts terminés** : le prêteur clôture le prêt, l'emprunteur note le matériel ;
+- **historique de mes prêts** : mes emprunts et les prêts de mon matériel ;
+- **le prêteur note l'emprunteur** : sa réputation est visible par les prêteurs concernés.
+
+Trois services sont lancés par un seul `docker compose up` :
 
 - **`db`** : PostgreSQL 17, données dans un volume nommé ;
 - **`backend/`** : l'API REST FastAPI, organisée en couches (routers / services / repositories /
