@@ -37,6 +37,12 @@ L'assistant ne travaillait jamais « librement ». Il avait plusieurs garde-fous
 - **Une revue avec checklist** (API, tests, base, couches, sécurité, périmètre). Chaque défaut
   est corrigé ou écarté avec une raison écrite dans `revue.md`.
 - **Une pull request par feature**, fusionnée seulement après la recette.
+- **Ma vérification manuelle avant chaque commit** : relecture du diff, résultat des tests,
+  comportement dans l'application, y compris quand je vérifiais de mon côté sans le signaler.
+- **Des traces de mes demandes et des itérations**, feature par feature :
+  [avis](features/avis/prompts.md), [historique](features/historique/prompts.md),
+  [note de l'emprunteur](features/note-emprunteur/prompts.md). Ce sont des synthèses fidèles,
+  pas des copies mot pour mot.
 
 ## 3. Tout a été vérifié
 
