@@ -164,11 +164,11 @@ tp-db/                    # TP3 : PostgreSQL seul (schéma, requêtes, index), v
 Chaque feature suit le même parcours : fiche, plan validé, implémentation étape par étape, revue,
 pull request. Les instructions communes aux agents de code sont dans [`AGENTS.md`](AGENTS.md).
 
-| Feature | Fiche | Plan | Revue |
-|---|---|---|---|
-| Avis sur les prêts terminés | [fiche](docs/features/avis/fiche.md) | [plan](docs/features/avis/plan.md) | [revue](docs/features/avis/revue.md) |
-| Historique de mes prêts | [fiche](docs/features/historique/fiche.md) | [plan](docs/features/historique/plan.md) | [revue](docs/features/historique/revue.md) |
-| Le prêteur note l'emprunteur | [fiche](docs/features/note-emprunteur/fiche.md) | [plan](docs/features/note-emprunteur/plan.md) | [revue](docs/features/note-emprunteur/revue.md) |
+| Feature | Fiche | Plan | Revue | Prompts |
+|---|---|---|---|---|
+| Avis sur les prêts terminés | [fiche](docs/features/avis/fiche.md) | [plan](docs/features/avis/plan.md) | [revue](docs/features/avis/revue.md) | [prompts](docs/features/avis/prompts.md) |
+| Historique de mes prêts | [fiche](docs/features/historique/fiche.md) | [plan](docs/features/historique/plan.md) | [revue](docs/features/historique/revue.md) | [prompts](docs/features/historique/prompts.md) |
+| Le prêteur note l'emprunteur | [fiche](docs/features/note-emprunteur/fiche.md) | [plan](docs/features/note-emprunteur/plan.md) | [revue](docs/features/note-emprunteur/revue.md) | [prompts](docs/features/note-emprunteur/prompts.md) |
 
 Ce que l'agent a bien ou mal fait, et comment je m'en suis aperçue :
 [`docs/retour-experience.md`](docs/retour-experience.md).
