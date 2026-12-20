@@ -4,6 +4,9 @@
 
 {% block content %}
 <h1>Mon historique</h1>
+<p class="intro">Ce que vous avez emprunté, et ce que les autres vous ont emprunté. Une fois un prêt
+terminé, vous pouvez noter l'emprunteur ici ; l'avis sur un objet se laisse depuis la page de
+l'objet.</p>
 
 {% if request.query_params.get("note") == "ok" %}
   <p class="alerte alerte-succes">Merci, votre note sur l'emprunteur est enregistrée.</p>
@@ -17,8 +20,6 @@
   </div>
 {% endif %}
 
-{% set libelles = {"active": "En cours", "annulee": "Annulée", "terminee": "Terminée"} %}
-
 <h2>Mes emprunts</h2>
 {% if emprunts %}
   <table>
@@ -29,9 +30,9 @@
       {% for ligne in emprunts %}
         <tr>
           <td><a href="/items/{{ ligne.item.id }}">{{ ligne.item.titre }}</a></td>
-          <td>{{ ligne.date_debut }}</td>
-          <td>{{ ligne.date_fin }}</td>
-          <td>{{ libelles.get(ligne.statut, ligne.statut) }}</td>
+          <td>{{ ligne.date_debut | date_fr }}</td>
+          <td>{{ ligne.date_fin | date_fr }}</td>
+          <td>{{ ligne.statut | statut }}</td>
         </tr>
       {% endfor %}
     </tbody>
@@ -58,9 +59,9 @@
               Pas encore de note
             {% endif %}
           </td>
-          <td>{{ ligne.date_debut }}</td>
-          <td>{{ ligne.date_fin }}</td>
-          <td>{{ libelles.get(ligne.statut, ligne.statut) }}</td>
+          <td>{{ ligne.date_debut | date_fr }}</td>
+          <td>{{ ligne.date_fin | date_fr }}</td>
+          <td>{{ ligne.statut | statut }}</td>
           <td>
             {% if ligne.emprunteur_deja_note %}
               Noté

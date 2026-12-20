@@ -3,21 +3,23 @@
 {% block title %}Objets — GearShare{% endblock %}
 
 {% block content %}
-<h1>Objets</h1>
+<h1>Objets à emprunter</h1>
+<p class="intro">Cliquez sur un objet pour voir sa note, ses réservations, et le réserver.</p>
 
-<p><a href="/items/new">Proposer un objet</a></p>
+<p><a href="/items/new" class="bouton">Proposer un objet</a></p>
 
 {% if items %}
   <table>
     <thead>
-      <tr><th>Objet</th><th>Tarif / jour</th><th>Statut</th></tr>
+      <tr><th>Objet</th><th>Prêté par</th><th>Tarif / jour</th><th>Réservable</th></tr>
     </thead>
     <tbody>
       {% for item in items %}
         <tr>
           <td><a href="/items/{{ item.id }}">{{ item.titre }}</a></td>
+          <td>{{ item.owner.display_name }}</td>
           <td>{{ item.tarif_jour }} €</td>
-          <td>{{ "Disponible" if item.disponible else "Indisponible" }}</td>
+          <td>{{ "Oui" if item.disponible else "Non, retiré du prêt" }}</td>
         </tr>
       {% endfor %}
     </tbody>
