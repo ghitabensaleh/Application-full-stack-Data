@@ -6,9 +6,8 @@ from fastapi.security import OAuth2PasswordRequestForm
 from app.api.deps import AuthServiceDep, AvisServiceDep, CurrentUser, ReservationServiceDep
 from app.core.config import settings
 from app.core.security import create_access_token
-from app.models.reservation import Reservation
 from app.models.user import User
-from app.schemas.reservation import PretRead, ReservationHistoriqueRead
+from app.schemas.reservation import EmpruntRead, PretRead
 from app.schemas.user import TokenRead, UserCreate, UserRead
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -48,9 +47,21 @@ def me(current_user: CurrentUser) -> User:
 
 # Historique de l'utilisateur connecté : aucun paramètre ne désigne qui l'on regarde, l'identité
 # vient du jeton. On ne peut donc pas lire l'historique d'un autre.
-@router.get("/me/emprunts", response_model=list[ReservationHistoriqueRead])
-def mes_emprunts(current_user: CurrentUser, service: ReservationServiceDep) -> list[Reservation]:
-    return service.historique_emprunts(current_user.id)
+# Chaque emprunt indique si l'avis sur l'objet a déjà été laissé : le frontend n'affiche alors
+# plus le formulaire.
+@router.get("/me/emprunts", response_model=list[EmpruntRead])
+def mes_emprunts(
+    current_user: CurrentUser, service: ReservationServiceDep, avis: AvisServiceDep
+) -> list[EmpruntRead]:
+    emprunts = service.historique_emprunts(current_user.id)
+    # Une requête pour toute la liste, quel que soit le nombre d'emprunts.
+    deja_notes = avis.emprunts_deja_notes([emprunt.id for emprunt in emprunts])
+    return [
+        EmpruntRead.model_validate(emprunt).model_copy(
+            update={"avis_laisse": emprunt.id in deja_notes}
+        )
+        for emprunt in emprunts
+    ]
 
 
 # Chaque prêt porte la réputation de son emprunteur : visible du seul prêteur, dans ses prêts.

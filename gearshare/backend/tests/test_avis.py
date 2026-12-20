@@ -301,3 +301,29 @@ def test_la_note_d_une_annonce_est_arrondie_a_une_decimale(
 
     assert (annonce["note_moyenne"], annonce["nb_avis"]) == (4.3, 3)
 
+
+
+def test_mes_emprunts_indique_si_l_avis_a_ete_laisse(
+    client_bob: TestClient, pret_termine: dict[str, Any]
+) -> None:
+    # Le frontend s'en sert pour ne plus afficher le formulaire d'avis une fois l'avis laissé.
+    def avis_laisse() -> bool:
+        lignes = client_bob.get("/auth/me/emprunts").json()
+        return next(ligne for ligne in lignes if ligne["id"] == pret_termine["id"])["avis_laisse"]
+
+    assert avis_laisse() is False
+    assert _avis(client_bob, pret_termine["id"], note=4).status_code == 201
+    assert avis_laisse() is True
+
+
+def test_la_note_de_l_emprunteur_ne_compte_pas_comme_avis_laisse(
+    client_alice: TestClient, client_bob: TestClient, pret_termine: dict[str, Any]
+) -> None:
+    # Seul l'avis de l'emprunteur sur l'objet compte, pas la note que le prêteur lui donne.
+    url = f"/reservations/{pret_termine['id']}/note-emprunteur"
+    assert client_alice.post(url, json={"note": 5}).status_code == 201
+
+    lignes = client_bob.get("/auth/me/emprunts").json()
+    ligne = next(ligne for ligne in lignes if ligne["id"] == pret_termine["id"])
+
+    assert ligne["avis_laisse"] is False

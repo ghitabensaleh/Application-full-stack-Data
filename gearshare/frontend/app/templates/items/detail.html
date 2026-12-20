@@ -63,21 +63,28 @@
           <td>{{ reservation.date_fin }}</td>
           <td>{{ reservation.statut }}</td>
           <td>
+            {% set est_emprunteur = reservation.borrower_id == utilisateur_id %}
             {% if reservation.statut == "active" %}
-              {# Un POST et non un lien : une action qui modifie des données n'est jamais un GET. #}
+              {# Un POST et non un lien : une action qui modifie des données n'est jamais un GET.
+                 Chaque bouton n'est montré qu'à qui peut s'en servir ; le backend vérifie aussi. #}
+              {% if est_emprunteur or est_proprietaire %}
               <form method="post" action="/reservations/{{ reservation.id }}" class="en-ligne">
                 <input type="hidden" name="statut" value="annulee">
                 <input type="hidden" name="item_id" value="{{ item.id }}">
                 <button type="submit">Annuler</button>
               </form>
-              {# Réservé au propriétaire du matériel : c'est le backend qui le vérifie. #}
+              {% endif %}
+              {% if est_proprietaire %}
               <form method="post" action="/reservations/{{ reservation.id }}" class="en-ligne">
                 <input type="hidden" name="statut" value="terminee">
                 <input type="hidden" name="item_id" value="{{ item.id }}">
                 <button type="submit">Clôturer</button>
               </form>
-            {% elif reservation.statut == "terminee" %}
-              {# Réservé à l'emprunteur, une seule fois : c'est le backend qui le vérifie. #}
+              {% endif %}
+            {% elif reservation.statut == "terminee" and est_emprunteur and reservation.id in avis_laisses %}
+              <span class="discret">Avis laissé, merci.</span>
+            {% elif reservation.statut == "terminee" and est_emprunteur and not est_proprietaire %}
+              {# Réservé à l'emprunteur, une seule fois : le backend le vérifie aussi. #}
               <form method="post" action="/reservations/{{ reservation.id }}/avis" class="avis">
                 <input type="hidden" name="item_id" value="{{ item.id }}">
                 <label for="note-{{ reservation.id }}">Note</label>

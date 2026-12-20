@@ -72,3 +72,9 @@ form.nav-form button {
   background: transparent;
   border: 1px solid white;
 }
+
+/* Information secondaire, par exemple « Avis laissé, merci. » */
+.discret {
+  color: #6b7280;
+  font-style: italic;
+}

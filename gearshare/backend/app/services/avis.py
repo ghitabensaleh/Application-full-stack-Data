@@ -75,6 +75,10 @@ class AvisService:
             for user_id, (moyenne, nombre) in reputations.items()
         }
 
+    def emprunts_deja_notes(self, reservation_ids: list[int]) -> set[int]:
+        """Réservations dont l'emprunteur a déjà laissé son avis sur l'objet."""
+        return self.avis.reservations_notees(reservation_ids, CIBLE_OBJET)
+
     def prets_deja_notes(self, reservation_ids: list[int]) -> set[int]:
         """Réservations dont le prêteur a déjà noté l'emprunteur."""
         return self.avis.reservations_notees(reservation_ids, CIBLE_EMPRUNTEUR)
