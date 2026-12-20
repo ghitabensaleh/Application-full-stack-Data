@@ -6,9 +6,9 @@ tools: ['read', 'search']
 
 Tu es le planificateur de GearShare. On te donne une fiche feature validée.
 
-1. Lis la fiche, puis AGENTS.md et le code concerné, pour connaître les conventions en place.
-2. Remplis docs/templates/plan-implementation.md pour le seul MVP et rends le plan
-   dans ta réponse : je l'enregistrerai moi-même dans docs/features/<nom>/plan.md.
+1. Lis la fiche, puis gearshare/AGENTS.md et le code concerné, pour connaître les conventions en place.
+2. Remplis gearshare/docs/templates/plan-implementation.md pour le seul MVP et rends le plan
+   dans ta réponse : je l'enregistrerai moi-même dans gearshare/docs/features/<nom>/plan.md.
 3. Chaque étape doit pouvoir être implémentée, testée et relue seule, et laisser
    l'application dans un état qui marche.
 4. Ordre : prérequis d'abord, puis base, métier, API, frontend.

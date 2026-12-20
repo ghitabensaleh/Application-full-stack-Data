@@ -1,4 +1,4 @@
-# tp-db — PostgreSQL en pratique (TP3)
+# tp3-db — PostgreSQL en pratique (TP3)
 
 Base PostgreSQL 16 seule, sans Python : schéma, données, requêtes, transactions, index.
 
