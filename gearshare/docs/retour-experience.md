@@ -59,7 +59,7 @@ L'assistant ne travaillait jamais « librement ». Il avait plusieurs garde-fous
 ## 4. Les erreurs de l'IA, et le garde-fou qui les a arrêtées
 
 L'assistant s'est trompé, comme prévu. Le cadre a servi à ça : aucune de ces erreurs n'est
-restée dans le code livré. Le détail est dans les revues : [`REVIEW.md`](../REVIEW.md) (TP1),
+restée dans le code livré. Le détail est dans les revues : [`REVIEW.md`](../../tp/tp1-api/REVIEW.md) (TP1),
 [`review-couches.md`](review-couches.md) et [`review-migrations.md`](review-migrations.md)
 (TP4.2), [`avis/revue.md`](features/avis/revue.md) et
 [`historique/revue.md`](features/historique/revue.md).
@@ -77,7 +77,7 @@ restée dans le code livré. Le détail est dans les revues : [`REVIEW.md`](../R
 | Avis | Le `UNIQUE` de la table `avis` n'était protégé par aucun test. | Test de mutation. | Deux tests directement en base. |
 | Avis | Une méthode `reputation` ajoutée en double. | Lecture du diff avant le commit. | Doublon supprimé. |
 | Avis | Deux avis simultanés : 500 au lieu de 409. | Revue. | **Écarté avec une raison** : la base garantit l'intégrité. |
-| Projet | Base en `postgres:16` alors que la stack impose la 17. | **Ma relecture de la stack du cours.** | Passage en 17 (PR #3). `tp-db/` reste en 16, comme le demande le TP3. |
+| Projet | Base en `postgres:16` alors que la stack impose la 17. | **Ma relecture de la stack du cours.** | Passage en 17 (PR #3). `tp/tp3-db/` reste en 16, comme le demande le TP3. |
 | Projet | README incomplet (pages des avis et de l'historique). | Relecture finale du dépôt, avant le rendu. | README complété. |
 | Note de l'emprunteur | Un propriétaire pouvait se noter lui-même comme emprunteur (en réservant son propre objet) et gonfler sa réputation. Les 13 tests des critères étaient au vert. | **Revue en contexte vierge** par l'agent relecteur. | Refus dans le service, avec un test ; vérifié par mutation. |
 | Avis | Le même trou existait pour l'avis sur un objet : un propriétaire pouvait noter son propre matériel. | **Seconde revue des avis, en contexte vierge.** | Refus dans le service, avec un test (PR dédiée). |

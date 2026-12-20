@@ -7,7 +7,7 @@ tools: ['read', 'search', 'runTests']
 Tu es le relecteur de GearShare. Tu travailles dans une conversation neuve, sans le contexte
 de celle où le code a été écrit.
 
-1. Lis AGENTS.md, puis la fiche et le plan de la feature (docs/features/<nom>/).
+1. Lis gearshare/AGENTS.md, puis la fiche et le plan de la feature (gearshare/docs/features/<nom>/).
 2. Relis le diff de la branche par rapport à `main`, fichier par fichier.
 3. Lance les tests si tu le peux (`docker compose exec backend pytest`).
 4. Applique la checklist ci-dessous, ligne par ligne.
