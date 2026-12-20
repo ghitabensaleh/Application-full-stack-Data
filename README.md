@@ -91,18 +91,19 @@ Pour tout remettre à zéro : `docker compose down -v`, puis les étapes 1 et 2.
 
 ### Les livrables des TP
 
-Les livrables des TP1 à TP3 sont rangés dans `tp/`, un dossier par TP ; ceux des TP4 à TP6 font partie du projet, dans `gearshare/`. Chaque TP est aussi
+Chaque TP a son dossier dans [`tp/`](tp) : les documents demandés y sont rangés, et un README
+indique où se trouve le code, qui fait partie du projet dans `gearshare/`. Chaque TP est aussi
 marqué par un tag Git (`git checkout TP3`, par exemple) qui montre le dépôt à la fin de la séance.
 
-| TP | Livrables | Tag |
+| TP | Dossier | Tag |
 |---|---|---|
-| TP1 : API | [`SPEC-reservations.md`](tp/tp1-api/SPEC-reservations.md), [`REVIEW.md`](tp/tp1-api/REVIEW.md) | `TP1` |
-| TP2 : tests | [`TESTS.md`](tp/tp2-tests/TESTS.md), `gearshare/backend/tests/` | `TP2` |
-| TP3 : PostgreSQL | [`tp/tp3-db/`](tp/tp3-db) (schéma, requêtes, mesures, review du schéma) | `TP3` |
-| TP4.1 : frontend | `gearshare/frontend/` | `TP4.1` |
-| TP4.2 : backend en couches | [`docs/choix-migrations.md`](gearshare/docs/choix-migrations.md), [`docs/review-migrations.md`](gearshare/docs/review-migrations.md), [`docs/review-couches.md`](gearshare/docs/review-couches.md), [`docs/cas-tests-chevauchement.md`](gearshare/docs/cas-tests-chevauchement.md) | `TP4.2` |
-| TP5 : authentification | `gearshare/backend/app/core/security.py`, `gearshare/backend/tests/test_auth.py`, `test_autorisations.py` | `TP5` |
-| TP6 : développement agentique | `gearshare/AGENTS.md`, `.github/`, `gearshare/docs/templates/`, puis les trois features | — |
+| TP1 : API | [`tp/tp1-api/`](tp/tp1-api) : [`SPEC-reservations.md`](tp/tp1-api/SPEC-reservations.md), [`REVIEW.md`](tp/tp1-api/REVIEW.md) | `TP1` |
+| TP2 : tests | [`tp/tp2-tests/`](tp/tp2-tests) : [`TESTS.md`](tp/tp2-tests/TESTS.md) | `TP2` |
+| TP3 : PostgreSQL | [`tp/tp3-db/`](tp/tp3-db) : schéma, requêtes, mesures, review du schéma | `TP3` |
+| TP4.1 : frontend | [`tp/tp4.1-frontend/`](tp/tp4.1-frontend) | `TP4.1` |
+| TP4.2 : backend en couches | [`tp/tp4.2-backend-db/`](tp/tp4.2-backend-db) : choix et reviews des migrations, review des couches, cas de chevauchement | `TP4.2` |
+| TP5 : authentification | [`tp/tp5-auth/`](tp/tp5-auth) | `TP5` |
+| TP6 : développement agentique | [`tp/tp6-agentique/`](tp/tp6-agentique) | — |
 
 ## Démarrer
 
@@ -256,15 +257,18 @@ gearshare/                # LE PROJET : toutes les commandes se lancent ici
 │   │   ├── historique/
 │   │   └── note-emprunteur/
 │   ├── templates/            # modèles de fiche et de plan (TP6)
-│   ├── retour-experience.md  # où l'agent s'est trompé, comment je l'ai vu, ce que j'ai corrigé
-│   └── *.md                  # livrables du TP4.2 (migrations, couches, chevauchement)
+│   └── retour-experience.md  # où l'agent s'est trompé, comment je l'ai vu, ce que j'ai corrigé
 ├── AGENTS.md                 # instructions communes à tout agent de code (TP6)
 ├── docker-compose.yml        # services db, migrate, backend, frontend
 └── .env.example              # variables attendues (copier en .env)
-tp/                       # livrables des premiers TP
+tp/                       # un dossier par TP : livrables, et où trouver le code (README.md = index)
 ├── tp1-api/              # SPEC-reservations.md (spec donnée à l'agent), REVIEW.md (review du code généré)
 ├── tp2-tests/            # TESTS.md : stratégie de test du backend
-└── tp3-db/               # PostgreSQL seul (schéma, requêtes, index), voir son README
+├── tp3-db/               # PostgreSQL seul (schéma, requêtes, index), voir son README
+├── tp4.1-frontend/       # README : le frontend séparé, et où le trouver
+├── tp4.2-backend-db/     # choix et reviews des migrations, review des couches, chevauchement
+├── tp5-auth/             # README : comptes, JWT, autorisations, et où les trouver
+└── tp6-agentique/        # README : AGENTS.md, skill, agents, première feature
 ```
 
 ## Features

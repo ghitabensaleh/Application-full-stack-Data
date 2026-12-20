@@ -11,7 +11,7 @@ FastAPI + Jinja2, sans JavaScript.
 ## Arborescence
 
 Le projet est dans le dossier `gearshare/` du dépôt : les chemins ci-dessous lui sont relatifs,
-et les commandes se lancent depuis ce dossier. Les livrables des TP1 à TP3 sont dans `tp/`.
+et les commandes se lancent depuis ce dossier. Les livrables des TP sont dans `tp/`, un dossier par TP.
 
 - `backend/app/` : `routers/` (HTTP seulement) → `services/` (règles métier) →
   `repositories/` (requêtes, aucun `commit()`) → `models/` (SQLAlchemy) ; `schemas/` (Pydantic),

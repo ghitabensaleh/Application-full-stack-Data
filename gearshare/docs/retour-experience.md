@@ -62,7 +62,7 @@ L'assistant ne travaillait jamais « librement ». Il avait plusieurs garde-fous
 
 L'assistant s'est trompé, comme prévu. Le cadre a servi à ça : aucune de ces erreurs n'est
 restée dans le code livré. Le détail est dans les revues : [`REVIEW.md`](../../tp/tp1-api/REVIEW.md) (TP1),
-[`review-couches.md`](review-couches.md) et [`review-migrations.md`](review-migrations.md)
+[`review-couches.md`](../../tp/tp4.2-backend-db/review-couches.md) et [`review-migrations.md`](../../tp/tp4.2-backend-db/review-migrations.md)
 (TP4.2), [`avis/revue.md`](features/avis/revue.md) et
 [`historique/revue.md`](features/historique/revue.md).
 
