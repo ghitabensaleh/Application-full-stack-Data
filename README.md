@@ -37,7 +37,7 @@ navigateur ──HTML──► frontend :8080 ──HTTP/JSON──► backend :
 | Documents de review | `gearshare/docs/features/<feature>/revue.md` (checklist, défauts, décisions, mutations) |
 | Traces de prompts et itérations | `gearshare/docs/features/<feature>/prompts.md` |
 | API, schéma, migrations, auth, erreurs | [Routes du backend](#routes-du-backend), `gearshare/backend/app/`, `gearshare/backend/alembic/versions/` |
-| Tests | [Tests](#tests) : `docker compose exec backend pytest` (210 tests) |
+| Tests | [Tests](#tests) : `docker compose exec backend pytest` (212 tests) |
 | Pull requests et reviews | Onglet *Pull requests* du dépôt : une PR par feature, chacune avec sa revue |
 | Retour d'expérience | [`docs/retour-experience.md`](gearshare/docs/retour-experience.md) |
 

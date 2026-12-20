@@ -70,8 +70,27 @@ revue précédente. Les corrections passent par une pull request dédiée.
 | La note accepte `true` (lue comme 1) ou `4.0`. | Mineur | **Écarté** : le formulaire envoie la note en texte, qu'un type strict refuserait ; la valeur reste un entier de 1 à 5. |
 | Deux avis simultanés : 500 au lieu de 409. | Mineur | **Écarté**, déjà relevé ci-dessus. |
 | Le router `items` assemble l'annonce et sa réputation. | Mineur | **Écarté** : les services renvoient des modèles, pas des schémas ; aucune règle métier dans le router. |
-| Les boutons « Clôturer » et « Laisser un avis » sont visibles de tous. | Mineur | **Écarté** : le backend refuse (403/409) avec un message ; masquer les boutons demanderait au frontend de connaître l'identité, hors du périmètre de la fiche. |
+| Les boutons « Clôturer » et « Laisser un avis » sont visibles de tous. | Mineur | **Écarté**, puis **corrigé** le 20 décembre (voir plus bas) : le backend refusait bien, mais la page proposait des actions impossibles. |
 | Fichiers hors du plan non signalés (README, trois fichiers de tests, et les commits d'outillage du TP sur la même branche). | Mineur | **Reconnu** : les tests sont signalés plus haut, pas le README ni l'outillage. Les features suivantes ont eu chacune leur branche propre. |
 
 Tests de mutation sur les ajouts : retirer le contrôle « propre matériel » ou l'arrondi fait
 passer au rouge le test correspondant.
+
+## Correction après la recette locale (20 décembre)
+
+En rejouant tout le parcours dans le navigateur, la décision « Écarté » sur les boutons visibles
+de tous s'est révélée mauvaise pour l'utilisateur : après avoir laissé son avis, Bob voyait
+toujours le formulaire, et le renvoyer affichait un refus. Il voyait aussi « Clôturer » sur sa
+propre réservation. Le backend refusait bien (403/409), mais la page proposait des actions
+impossibles.
+
+| Changement | Où |
+|---|---|
+| Chaque emprunt de `GET /auth/me/emprunts` porte `avis_laisse` (une requête pour toute la liste). | `EmpruntRead`, `AvisService.emprunts_deja_notes`, route `mes_emprunts` |
+| La page d'un objet ne montre que les actions permises : « Annuler » à l'emprunteur et au propriétaire, « Clôturer » au propriétaire, le formulaire d'avis à l'emprunteur tant qu'il n'a pas donné son avis, puis « Avis laissé, merci. ». | `frontend/app/routers/items.py`, `items/detail.html` |
+| Le backend reste seul juge : ses contrôles 403/409 sont inchangés. | — |
+
+Deux tests ajoutés (212 au total) : `avis_laisse` passe à vrai après l'avis, et la note du prêteur
+sur l'emprunteur ne compte pas comme un avis laissé. Mutations : forcer `avis_laisse` à faux, ou
+compter la mauvaise cible, fait passer ces tests au rouge. Recette dans le navigateur avec Alice
+et Bob.

@@ -48,7 +48,7 @@ L'assistant ne travaillait jamais « librement ». Il avait plusieurs garde-fous
 
 | Vérification | Résultat |
 |---|---|
-| Suite de tests complète (`docker compose exec backend pytest`) | **210 tests au vert**, avec les trois features |
+| Suite de tests complète (`docker compose exec backend pytest`) | **212 tests au vert**, avec les trois features |
 | Un test par critère d'acceptation | 36 critères (15 pour les avis, 8 pour l'historique, 13 pour la note de l'emprunteur), chacun retrouvé par `grep test_ac_` |
 | Tests de mutation (une règle cassée à la fois) | Chaque règle cassée fait passer au moins un test au rouge |
 | Migrations | Aller-retour `upgrade` / `downgrade` testé ; `alembic check` sans écart |
@@ -82,6 +82,7 @@ restée dans le code livré. Le détail est dans les revues : [`REVIEW.md`](../.
 | Note de l'emprunteur | Un propriétaire pouvait se noter lui-même comme emprunteur (en réservant son propre objet) et gonfler sa réputation. Les 13 tests des critères étaient au vert. | **Revue en contexte vierge** par l'agent relecteur. | Refus dans le service, avec un test ; vérifié par mutation. |
 | Avis | Le même trou existait pour l'avis sur un objet : un propriétaire pouvait noter son propre matériel. | **Seconde revue des avis, en contexte vierge.** | Refus dans le service, avec un test (PR dédiée). |
 | Historique | Quatre tests restaient verts quand on cassait leur règle : trier par création au lieu de la date, ou retirer le filtre par utilisateur dans les listes vides. Ma première revue et ses mutations ne l'avaient pas vu. | **Seconde revue de l'historique, en contexte vierge.** | Données de test réordonnées et complétées ; chaque mutation fait maintenant échouer un test. |
+| Avis, frontend | Le formulaire d'avis restait affiché après l'avis, et « Clôturer » était proposé à l'emprunteur. La revue l'avait vu mais écarté, car le backend refusait. | **Ma recette complète en local**, du point de vue de chaque utilisateur. | La page n'affiche que les actions permises ; champ `avis_laisse` testé et vérifié par mutation. |
 | Revue | En rejouant les tests de mutation, mon script restaurait les fichiers depuis Git : une correction pas encore commitée a été effacée sans bruit. | Un test de mutation qui échouait pour une mauvaise raison, puis `git status`. | Correction réappliquée ; règle : toujours commiter avant de muter. |
 
 ## 5. Limites, en toute transparence
