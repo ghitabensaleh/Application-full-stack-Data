@@ -24,20 +24,68 @@ Un service `migrate` applique les migrations avant que le backend ne démarre.
 navigateur ──HTML──► frontend :8080 ──HTTP/JSON──► backend :8000 ──SQL──► db (PostgreSQL)
 ```
 
+## Essayer en 5 minutes
+
+Prérequis : Docker Desktop lancé.
+
+**1. Lancer le projet** (depuis la racine du dépôt) :
+
+```bash
+cd gearshare
+cp .env.example .env
+docker compose up --build
+```
+
+**2. Charger les données de démonstration**, dans un second terminal, une fois le site lancé :
+
+```bash
+cd gearshare
+docker compose exec backend python -m app.demo
+```
+
+La commande crée trois comptes, cinq objets et des prêts à chaque étape : terminés et notés,
+terminés en attente d'avis, à venir. Rien à créer à la main. La relancer ne crée rien en double.
+
+**3. Ouvrir <http://localhost:8080>** et se connecter (« Se connecter ») avec l'un des comptes.
+Le mot de passe est le même pour les trois : `gearshare-demo`.
+
+| Compte | Email | Son rôle dans la démo |
+|---|---|---|
+| Alice | `alice@gearshare.fr` | Prête une perceuse, un vidéoprojecteur et une tente ; a aussi emprunté l'appareil photo de Bob |
+| Bob | `bob@gearshare.fr` | Emprunte souvent ; prête un appareil photo |
+| Chloé | `chloe@gearshare.fr` | A emprunté la perceuse ; sa calculatrice est retirée du prêt |
+
+**4. Le parcours conseillé** : chaque étape montre une feature.
+
+| Connecté en tant que | Aller sur | Ce qu'on voit, ce qu'on peut faire | Feature |
+|---|---|---|---|
+| *(personne)* | Objets → Perceuse sans fil | Note moyenne **4.5 / 5 (2 avis)**, visible sans être connecté | Avis |
+| Alice | Mon historique | **Mes prêts** : chaque emprunteur avec sa réputation. Chloé n'est pas encore notée : la **noter** avec le formulaire de la ligne | Historique, note de l'emprunteur |
+| Alice | Objets → Tente 2 places | La réservation de Bob, à venir : **Clôturer** le prêt (seul le propriétaire voit ce bouton) | Avis (clôture) |
+| Bob | Objets → Vidéoprojecteur | Prêt terminé : **laisser un avis**. Le formulaire disparaît ensuite (« Avis laissé, merci. ») et la note de l'objet s'affiche | Avis |
+| Bob | Objets → Tente 2 places | Si Alice a clôturé : laisser un avis ; sinon, **Annuler** sa réservation | Avis |
+| Bob | Objets → Perceuse sans fil | **Réserver** des dates qui chevauchent une réservation : refus « Ce créneau est déjà réservé » | Socle (TP1) |
+| Bob | Mon historique | **Mes emprunts** et **Mes prêts** (Alice lui a emprunté son appareil photo) | Historique |
+
+Pour l'API seule : <http://localhost:8000/docs>, bouton « Authorize » avec l'un des comptes
+ci-dessus (champ `username` = l'email).
+
+Pour tout remettre à zéro : `docker compose down -v`, puis les étapes 1 et 2.
+
 ## Guide de lecture
 
 ### Le projet, bloc par bloc de la grille
 
 | Ce que vous cherchez | Où le trouver |
 |---|---|
-| Démarrer le projet | [Démarrer](#démarrer) : `cd gearshare`, `cp .env.example .env`, puis `docker compose up --build` |
+| Démarrer et essayer le projet | [Essayer en 5 minutes](#essayer-en-5-minutes) : trois commandes, des comptes de démonstration et un parcours guidé |
 | Specs des features | `gearshare/docs/features/<feature>/fiche.md` (tableau [Features](#features)) |
 | Instructions projet données à l'agent | [`AGENTS.md`](gearshare/AGENTS.md), skill et agents dans [`.github/`](.github) |
 | Plans validés | `gearshare/docs/features/<feature>/plan.md` |
 | Documents de review | `gearshare/docs/features/<feature>/revue.md` (checklist, défauts, décisions, mutations) |
 | Traces de prompts et itérations | `gearshare/docs/features/<feature>/prompts.md` |
 | API, schéma, migrations, auth, erreurs | [Routes du backend](#routes-du-backend), `gearshare/backend/app/`, `gearshare/backend/alembic/versions/` |
-| Tests | [Tests](#tests) : `docker compose exec backend pytest` (212 tests) |
+| Tests | [Tests](#tests) : `docker compose exec backend pytest` (215 tests) |
 | Pull requests et reviews | Onglet *Pull requests* du dépôt : une PR par feature, chacune avec sa revue |
 | Retour d'expérience | [`docs/retour-experience.md`](gearshare/docs/retour-experience.md) |
 
@@ -71,8 +119,9 @@ docker compose up --build
 n'est jamais commité : seul `.env.example`, qui documente les variables attendues, l'est.
 Remplacez la valeur factice de `JWT_SECRET` par un vrai secret : `openssl rand -hex 32`.
 
-Créez ensuite un compte depuis le site (« Créer un compte ») ou par l'API
-(`POST /auth/register`).
+Pour essayer avec des données toutes prêtes : `docker compose exec backend python -m app.demo`
+(voir [Essayer en 5 minutes](#essayer-en-5-minutes)). On peut aussi créer un compte depuis le
+site (« Créer un compte ») ou par l'API (`POST /auth/register`).
 
 - Site : <http://localhost:8080>
 - API : <http://localhost:8000> (`GET /health` renvoie `{"status": "ok"}`), documentation sur
@@ -130,7 +179,7 @@ Un item expose son propriétaire (`owner` : `id` et `display_name`, jamais l'ema
 
 | Page | Rôle |
 |---|---|
-| `GET /` | Redirige vers `/items` |
+| `GET /` | Accueil : ce qu'est GearShare, comment ça marche, où trouver quoi |
 | `GET /items` | Liste du matériel |
 | `GET /items/new` | Formulaire de création (déclaré avant `/items/{item_id}`) |
 | `POST /items` | Création, puis redirection `303` vers le détail (Post/Redirect/Get) ; erreur `422` du backend → formulaire réaffiché avec les messages et la saisie |
@@ -150,7 +199,12 @@ Règles respectées dans le frontend :
   seule instance, timeout de 10 s) ;
 - l'adresse du backend vient de la variable `API_BASE_URL` (`http://backend:8000` dans Compose :
   dans le conteneur du frontend, `localhost` serait le frontend lui-même) ;
-- aucune règle métier, aucune vérification de dates : c'est le backend qui valide ;
+- aucune règle métier, aucune vérification de dates : c'est le backend qui valide ; la page d'un
+  objet n'affiche que les actions permises à la personne connectée (« Clôturer » au
+  propriétaire, l'avis à l'emprunteur tant qu'il ne l'a pas laissé), mais le backend refuse
+  quand même tout le reste (`403`/`409`) ;
+- dates (`05/01/2027`) et statuts (« En cours », « Terminée ») affichés en français par deux
+  filtres Jinja (`frontend/app/templating.py`) ; l'API garde ses valeurs techniques ;
 - le jeton est lu dans le cookie et passé en paramètre à chaque appel du client d'API, jamais
   rangé dans l'instance partagée ; le frontend ne connaît pas `JWT_SECRET` et ne vérifie jamais
   le jeton ;
@@ -178,7 +232,8 @@ gearshare/                # LE PROJET : toutes les commandes se lancent ici
 │   │   ├── schemas/          # contrats Pydantic de l'API
 │   │   ├── repositories/     # requêtes, aucun commit()
 │   │   ├── services/         # règles métier, aucune notion d'HTTP
-│   │   └── routers/          # routes : traduction HTTP ↔ service
+│   │   ├── routers/          # routes : traduction HTTP ↔ service
+│   │   └── demo.py           # données de démonstration (python -m app.demo)
 │   ├── tests/                # suite pytest sur la base de test (un fichier par sujet)
 │   ├── Dockerfile
 │   ├── pytest.ini
@@ -188,9 +243,9 @@ gearshare/                # LE PROJET : toutes les commandes se lancent ici
 │   │   ├── main.py           # application, fichiers statiques, page d'erreur globale
 │   │   ├── api_client.py     # le SEUL module qui appelle le backend
 │   │   ├── auth.py           # lecture du cookie access_token, COOKIE_SECURE
-│   │   ├── templating.py     # configuration Jinja2
+│   │   ├── templating.py     # configuration Jinja2, filtres date_fr et statut
 │   │   ├── routers/          # auth, items, reservations, historique : routes de pages
-│   │   ├── templates/        # base, erreur, auth/, items/, historique
+│   │   ├── templates/        # base, accueil, erreur, auth/, items/, historique
 │   │   └── static/style.css
 │   ├── Dockerfile
 │   └── requirements.txt
