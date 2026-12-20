@@ -69,6 +69,9 @@ class ApiClient:
             json={"email": email, "password": password, "display_name": display_name},
         )
 
+    def me(self, token: str | None) -> dict[str, Any]:
+        return self._send("GET", "/auth/me", token=token)
+
     # --- Historique de l'utilisateur connecté -----------------------------------------------
 
     def historique_emprunts(self, token: str | None) -> list[dict[str, Any]]:

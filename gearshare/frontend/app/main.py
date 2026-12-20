@@ -43,6 +43,6 @@ def api_error_page(request: Request, exc: ApiError) -> Response:
     )
 
 
-@app.get("/", include_in_schema=False)
-def accueil() -> RedirectResponse:
-    return RedirectResponse("/items")
+@app.get("/", include_in_schema=False, response_class=HTMLResponse)
+def accueil(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(request, "accueil.html")

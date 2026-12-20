@@ -20,6 +20,7 @@ joué leur rôle, en lisant ces fichiers.
 | **Fixer le périmètre** | « Ni plus ni moins que le sujet » : rien n'a été ajouté qui n'était pas demandé. |
 | **Faire respecter la stack du cours** | J'ai repéré que la base était en PostgreSQL 16 alors que la stack commune impose la 17, et j'ai fait corriger. |
 | **Organiser le dépôt** | Un commit par étape, préfixé par le TP ; un tag par TP ; une branche et une pull request par feature ; des pushes étalés séance par séance. |
+| **Rendre le projet facile à essayer** | Après une recette complète en local, du point de vue de chaque compte : données de démonstration en une commande, page d'accueil, parcours guidé dans le README, dates et statuts en français. Aucune règle métier ajoutée. |
 | **Exiger la preuve que ça marche** | Tests, recette et reconstruction depuis une base vide demandés avant chaque push et chaque fusion. |
 
 ## 2. Le cadre donné à l'IA
@@ -48,12 +49,13 @@ L'assistant ne travaillait jamais « librement ». Il avait plusieurs garde-fous
 
 | Vérification | Résultat |
 |---|---|
-| Suite de tests complète (`docker compose exec backend pytest`) | **210 tests au vert**, avec les trois features |
+| Suite de tests complète (`docker compose exec backend pytest`) | **215 tests au vert**, avec les trois features |
 | Un test par critère d'acceptation | 36 critères (15 pour les avis, 8 pour l'historique, 13 pour la note de l'emprunteur), chacun retrouvé par `grep test_ac_` |
 | Tests de mutation (une règle cassée à la fois) | Chaque règle cassée fait passer au moins un test au rouge |
 | Migrations | Aller-retour `upgrade` / `downgrade` testé ; `alembic check` sans écart |
 | N+1 | Requêtes comptées avec `SQL_ECHO` : 22 → 2 sur `GET /items`, 10 → 4 sur l'historique |
 | Recette manuelle | Jouée dans le navigateur avec deux comptes (Alice prêteuse, Bob emprunteur) |
+| Données de démonstration | `python -m app.demo` sur une base vide : trois comptes, cinq objets, des prêts à chaque étape ; relancée, ne crée rien en double (3 tests) |
 | Démarrage à froid | `docker compose down -v` puis `up --build` : base vide, migrations appliquées, API et site qui répondent, sur PostgreSQL 17 |
 
 ## 4. Les erreurs de l'IA, et le garde-fou qui les a arrêtées
@@ -82,6 +84,7 @@ restée dans le code livré. Le détail est dans les revues : [`REVIEW.md`](../.
 | Note de l'emprunteur | Un propriétaire pouvait se noter lui-même comme emprunteur (en réservant son propre objet) et gonfler sa réputation. Les 13 tests des critères étaient au vert. | **Revue en contexte vierge** par l'agent relecteur. | Refus dans le service, avec un test ; vérifié par mutation. |
 | Avis | Le même trou existait pour l'avis sur un objet : un propriétaire pouvait noter son propre matériel. | **Seconde revue des avis, en contexte vierge.** | Refus dans le service, avec un test (PR dédiée). |
 | Historique | Quatre tests restaient verts quand on cassait leur règle : trier par création au lieu de la date, ou retirer le filtre par utilisateur dans les listes vides. Ma première revue et ses mutations ne l'avaient pas vu. | **Seconde revue de l'historique, en contexte vierge.** | Données de test réordonnées et complétées ; chaque mutation fait maintenant échouer un test. |
+| Avis, frontend | Le formulaire d'avis restait affiché après l'avis, et « Clôturer » était proposé à l'emprunteur. La revue l'avait vu mais écarté, car le backend refusait. | **Ma recette complète en local**, du point de vue de chaque utilisateur. | La page n'affiche que les actions permises ; champ `avis_laisse` testé et vérifié par mutation. |
 | Revue | En rejouant les tests de mutation, mon script restaurait les fichiers depuis Git : une correction pas encore commitée a été effacée sans bruit. | Un test de mutation qui échouait pour une mauvaise raison, puis `git status`. | Correction réappliquée ; règle : toujours commiter avant de muter. |
 
 ## 5. Limites, en toute transparence

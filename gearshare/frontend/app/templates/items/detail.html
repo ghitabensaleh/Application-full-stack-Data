@@ -39,7 +39,8 @@
 
 <h1>{{ item.titre }}</h1>
 <p>{{ item.description or "Pas de description." }}</p>
-<p><strong>{{ item.tarif_jour }} € / jour</strong> — {{ "Disponible" if item.disponible else "Indisponible" }}</p>
+<p>Prêté par <strong>{{ item.owner.display_name }}</strong> · <strong>{{ item.tarif_jour }} € / jour</strong>
+  {% if not item.disponible %} · retiré du prêt par son propriétaire{% endif %}</p>
 <p class="reputation">
   {% if item.nb_avis %}
     Note moyenne : <strong>{{ item.note_moyenne }} / 5</strong> ({{ item.nb_avis }} avis)
@@ -54,30 +55,39 @@
 {% elif reservations %}
   <table>
     <thead>
-      <tr><th>Du</th><th>Au</th><th>Statut</th><th></th></tr>
+      <tr><th>Du</th><th>Au</th><th>Emprunteur</th><th>Statut</th><th></th></tr>
     </thead>
     <tbody>
       {% for reservation in reservations %}
         <tr>
-          <td>{{ reservation.date_debut }}</td>
-          <td>{{ reservation.date_fin }}</td>
-          <td>{{ reservation.statut }}</td>
+          {% set est_emprunteur = reservation.borrower_id == utilisateur_id %}
+          <td>{{ reservation.date_debut | date_fr }}</td>
+          <td>{{ reservation.date_fin | date_fr }}</td>
+          {# Le nom n'est montré qu'au propriétaire ; les autres ne voient que leur propre ligne. #}
+          <td>{{ "Vous" if est_emprunteur else emprunteurs.get(reservation.id, "—") }}</td>
+          <td>{{ reservation.statut | statut }}</td>
           <td>
             {% if reservation.statut == "active" %}
-              {# Un POST et non un lien : une action qui modifie des données n'est jamais un GET. #}
+              {# Un POST et non un lien : une action qui modifie des données n'est jamais un GET.
+                 Chaque bouton n'est montré qu'à qui peut s'en servir ; le backend vérifie aussi. #}
+              {% if est_emprunteur or est_proprietaire %}
               <form method="post" action="/reservations/{{ reservation.id }}" class="en-ligne">
                 <input type="hidden" name="statut" value="annulee">
                 <input type="hidden" name="item_id" value="{{ item.id }}">
                 <button type="submit">Annuler</button>
               </form>
-              {# Réservé au propriétaire du matériel : c'est le backend qui le vérifie. #}
+              {% endif %}
+              {% if est_proprietaire %}
               <form method="post" action="/reservations/{{ reservation.id }}" class="en-ligne">
                 <input type="hidden" name="statut" value="terminee">
                 <input type="hidden" name="item_id" value="{{ item.id }}">
                 <button type="submit">Clôturer</button>
               </form>
-            {% elif reservation.statut == "terminee" %}
-              {# Réservé à l'emprunteur, une seule fois : c'est le backend qui le vérifie. #}
+              {% endif %}
+            {% elif reservation.statut == "terminee" and est_emprunteur and reservation.id in avis_laisses %}
+              <span class="discret">Avis laissé, merci.</span>
+            {% elif reservation.statut == "terminee" and est_emprunteur and not est_proprietaire %}
+              {# Réservé à l'emprunteur, une seule fois : le backend le vérifie aussi. #}
               <form method="post" action="/reservations/{{ reservation.id }}/avis" class="avis">
                 <input type="hidden" name="item_id" value="{{ item.id }}">
                 <label for="note-{{ reservation.id }}">Note</label>
@@ -98,7 +108,14 @@
   <p>Aucune réservation pour cet objet.</p>
 {% endif %}
 
+{# Déconnecté : le lien « Connectez-vous » de la section précédente suffit. #}
+{% if reservations is not none %}
 <h2>Réserver</h2>
+{% if est_proprietaire %}
+  <p class="discret">C'est votre objet : les autres étudiants le réservent depuis cette page.</p>
+{% elif not item.disponible %}
+  <p class="discret">Ce matériel est retiré du prêt : il ne peut pas être réservé pour l'instant.</p>
+{% else %}
 {% if erreurs %}
   <div class="alerte alerte-erreur">
     <p>La réservation n'a pas été enregistrée :</p>
@@ -114,6 +131,8 @@
   <input type="date" id="date_fin" name="date_fin" value="{{ saisie.date_fin if saisie else '' }}" required>
   <button type="submit">Réserver</button>
 </form>
+{% endif %}
+{% endif %}
 
 <p><a href="/items">Retour à la liste</a></p>
 {% endblock %}

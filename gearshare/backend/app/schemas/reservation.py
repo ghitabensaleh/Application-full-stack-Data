@@ -64,6 +64,13 @@ class ReservationHistoriqueRead(BaseModel):
     emprunteur: OwnerRead = Field(validation_alias="borrower")
 
 
+class EmpruntRead(ReservationHistoriqueRead):
+    """Une ligne de « mes emprunts » : la réservation, et si l'emprunteur a déjà laissé son avis
+    sur l'objet. Le champ est calculé à la lecture et renseigné par la route."""
+
+    avis_laisse: bool = False
+
+
 class PretRead(ReservationHistoriqueRead):
     """Une ligne de « mes prêts » : la réservation, et la réputation de son emprunteur.
     Les trois champs ajoutés sont calculés à la lecture et renseignés par la route."""

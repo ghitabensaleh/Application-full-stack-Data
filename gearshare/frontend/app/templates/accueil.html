@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}GearShare — prêt de matériel entre étudiants{% endblock %}
+
+{% block content %}
+<section class="bandeau">
+  <h1>Prêtez et empruntez du matériel entre étudiants</h1>
+  <p>Une perceuse pour un week-end, un vidéoprojecteur pour une soutenance : GearShare met en
+  relation ceux qui ont le matériel et ceux qui en ont besoin.</p>
+  <p>
+    <a href="/items" class="bouton">Voir les objets</a>
+    {% if not request.cookies.get("access_token") %}
+      <a href="/connexion" class="bouton bouton-secondaire">Se connecter</a>
+    {% endif %}
+  </p>
+</section>
+
+<h2>Comment ça marche</h2>
+<ol class="etapes">
+  <li><strong>Proposer.</strong> Le propriétaire publie son objet avec un tarif par jour.</li>
+  <li><strong>Réserver.</strong> Un emprunteur choisit ses dates ; un créneau déjà pris est refusé.</li>
+  <li><strong>Clôturer.</strong> Quand l'objet est rendu, le propriétaire clôture le prêt.</li>
+  <li><strong>Se noter.</strong> L'emprunteur note l'objet, le propriétaire note l'emprunteur : chaque
+    annonce et chaque emprunteur se construit une réputation.</li>
+</ol>
+
+<h2>Où trouver quoi</h2>
+<ul>
+  <li><a href="/items">Objets</a> : la liste du matériel ; la page d'un objet montre sa note, ses
+    réservations et les actions possibles.</li>
+  <li><a href="/historique">Mon historique</a> (une fois connecté) : vos emprunts, vos prêts, la
+    réputation de vos emprunteurs.</li>
+</ul>
+{% endblock %}

@@ -19,10 +19,35 @@ def render_item_detail(
     # Les réservations exigent un jeton côté backend. Sans cookie, on n'appelle pas : la fiche
     # reste consultable. Avec un cookie expiré, le backend répond 401 → page de connexion.
     reservations = api_client.list_reservations(token, item_id) if token else None
+    # Qui est connecté, et sur quels emprunts il a déjà laissé un avis : la page n'affiche que
+    # les actions qu'il a le droit de faire. Le backend reste seul juge (403/409).
+    utilisateur_id = None
+    avis_laisses: set[int] = set()
+    emprunteurs: dict[int, str] = {}  # réservation → nom de l'emprunteur, pour le propriétaire
+    if token:
+        utilisateur_id = api_client.me(token)["id"]
+        avis_laisses = {
+            emprunt["id"]
+            for emprunt in api_client.historique_emprunts(token)
+            if emprunt["avis_laisse"]
+        }
+        if utilisateur_id == item["owner"]["id"]:
+            emprunteurs = {
+                pret["id"]: pret["emprunteur"]["display_name"]
+                for pret in api_client.historique_prets(token)
+            }
     return templates.TemplateResponse(
         request,
         "items/detail.html",
-        {"item": item, "reservations": reservations, **contexte},
+        {
+            "item": item,
+            "reservations": reservations,
+            "utilisateur_id": utilisateur_id,
+            "est_proprietaire": utilisateur_id == item["owner"]["id"],
+            "avis_laisses": avis_laisses,
+            "emprunteurs": emprunteurs,
+            **contexte,
+        },
         status_code=status_code,
     )
 
