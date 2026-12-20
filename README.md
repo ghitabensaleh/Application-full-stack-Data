@@ -24,6 +24,38 @@ Un service `migrate` applique les migrations avant que le backend ne démarre.
 navigateur ──HTML──► frontend :8080 ──HTTP/JSON──► backend :8000 ──SQL──► db (PostgreSQL)
 ```
 
+## Guide de lecture
+
+### Le projet, bloc par bloc de la grille
+
+| Ce que vous cherchez | Où le trouver |
+|---|---|
+| Démarrer le projet | [Démarrer](#démarrer) : `cp .env.example .env`, puis `docker compose up --build` |
+| Specs des features | `docs/features/<feature>/fiche.md` (tableau [Features](#features)) |
+| Instructions projet données à l'agent | [`AGENTS.md`](AGENTS.md), skill et agents dans [`.github/`](.github) |
+| Plans validés | `docs/features/<feature>/plan.md` |
+| Documents de review | `docs/features/<feature>/revue.md` (checklist, défauts, décisions, mutations) |
+| Traces de prompts et itérations | `docs/features/<feature>/prompts.md` |
+| API, schéma, migrations, auth, erreurs | [Routes du backend](#routes-du-backend), `backend/app/`, `backend/alembic/versions/` |
+| Tests | [Tests](#tests) : `docker compose exec backend pytest` (210 tests) |
+| Pull requests et reviews | Onglet *Pull requests* du dépôt : une PR par feature, chacune avec sa revue |
+| Retour d'expérience | [`docs/retour-experience.md`](docs/retour-experience.md) |
+
+### Les livrables des TP
+
+Les fichiers des TP sont restés aux emplacements imposés par les sujets. Chaque TP est aussi
+marqué par un tag Git (`git checkout TP3`, par exemple) qui montre le dépôt à la fin de la séance.
+
+| TP | Livrables | Tag |
+|---|---|---|
+| TP1 : API | [`SPEC-reservations.md`](SPEC-reservations.md), [`REVIEW.md`](REVIEW.md) | `TP1` |
+| TP2 : tests | [`TESTS.md`](TESTS.md), `backend/tests/` | `TP2` |
+| TP3 : PostgreSQL | [`tp-db/`](tp-db) (schéma, requêtes, mesures, review du schéma) | `TP3` |
+| TP4.1 : frontend | `frontend/` | `TP4.1` |
+| TP4.2 : backend en couches | [`docs/choix-migrations.md`](docs/choix-migrations.md), [`docs/review-migrations.md`](docs/review-migrations.md), [`docs/review-couches.md`](docs/review-couches.md), [`docs/cas-tests-chevauchement.md`](docs/cas-tests-chevauchement.md) | `TP4.2` |
+| TP5 : authentification | `backend/app/core/security.py`, `backend/tests/test_auth.py`, `test_autorisations.py` | `TP5` |
+| TP6 : développement agentique | `AGENTS.md`, `.github/`, `docs/templates/`, puis les trois features | — |
+
 ## Démarrer
 
 Prérequis : Docker Desktop lancé.
@@ -136,12 +168,12 @@ backend/
 │   ├── core/             # config.py, exceptions.py, security.py (hachage, JWT)
 │   ├── db/session.py     # engine et fabrique de sessions
 │   ├── api/deps.py       # get_db, get_current_user, services injectés
-│   ├── models/           # modèles SQLAlchemy (users, items, reservations)
+│   ├── models/           # modèles SQLAlchemy (user, item, reservation, avis)
 │   ├── schemas/          # contrats Pydantic de l'API
 │   ├── repositories/     # requêtes, aucun commit()
 │   ├── services/         # règles métier, aucune notion d'HTTP
 │   └── routers/          # routes : traduction HTTP ↔ service
-├── tests/                # suite pytest sur la base de test
+├── tests/                # suite pytest sur la base de test (un fichier par sujet)
 ├── Dockerfile
 ├── pytest.ini
 └── requirements.txt
@@ -151,13 +183,22 @@ frontend/
 │   ├── api_client.py     # le SEUL module qui appelle le backend
 │   ├── auth.py           # lecture du cookie access_token, COOKIE_SECURE
 │   ├── templating.py     # configuration Jinja2
-│   ├── routers/          # auth.py, items.py, reservations.py : routes de pages
-│   ├── templates/        # base.html, erreur.html, items/
+│   ├── routers/          # auth, items, reservations, historique : routes de pages
+│   ├── templates/        # base, erreur, auth/, items/, historique
 │   └── static/style.css
 ├── Dockerfile
 └── requirements.txt
 db/init/                  # scripts joués au premier démarrage de PostgreSQL (base de test)
-docs/                     # choix et reviews du TP4.2 (migrations, couches, chevauchement)
+docs/
+├── features/             # une feature = fiche.md, plan.md, revue.md, prompts.md
+│   ├── avis/
+│   ├── historique/
+│   └── note-emprunteur/
+├── templates/            # modèles de fiche et de plan (TP6)
+├── retour-experience.md  # où l'agent s'est trompé, comment je l'ai vu, ce que j'ai corrigé
+└── *.md                  # livrables du TP4.2 (migrations, couches, chevauchement)
+.github/                  # skill fiche-feature, agents planificateur et relecteur (TP6)
+AGENTS.md                 # instructions communes à tout agent de code (TP6)
 docker-compose.yml        # services db, migrate, backend, frontend
 .env.example              # variables attendues (copier en .env)
 SPEC-reservations.md      # spécification donnée à l'agent pour générer reservations (TP1)
